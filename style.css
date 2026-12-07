@@ -3458,3 +3458,15 @@ body:not(.temps) .axe { visibility: hidden; }
 #sonAccueil.attente .ico { animation: sonAttend 1s ease-in-out infinite; }
 @keyframes sonAttend { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { #sonAccueil.attente .ico { animation: none; } }
+
+/* Contact: the header leaves with the page. Tied to the scroll by the browser itself, so it moves in the same frame as the text
+   (it used to be moved by the script, one step behind: it trailed and stuttered on a phone) */
+@supports (animation-timeline: scroll()) {
+  body { timeline-scope: --contact; }
+  #contact { scroll-timeline: --contact block; }
+  body[data-vue="contact"] .qui, body[data-vue="contact"] #heures { transform: none; animation: teteMonte linear both; animation-timeline: --contact; animation-range: 0px 600px; }
+  @media (max-width: 899px) {
+    body[data-vue="contact"] .menu { transform: none; animation: teteMonte linear both; animation-timeline: --contact; animation-range: 0px 600px; }
+  }
+}
+@keyframes teteMonte { to { transform: translateY(-600px); } }

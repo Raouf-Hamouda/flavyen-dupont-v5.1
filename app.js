@@ -1835,12 +1835,14 @@ void main(){
 
   // contact: a cue to scroll while there is more text below; once the page has been scrolled it is gone
   const pageContact = $('#contact'), indiceContact = $('#indiceContact');
+  // where the browser can tie the header to the scroll by itself (style.css), the script stays out of it: no lag behind the text
+  const suitSeul = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()'));
   let contactDefile = false;
   function indiquerContact() {
     const reste = pageContact.scrollHeight - pageContact.clientHeight - pageContact.scrollTop;
     indiceContact.classList.toggle('visible', vue() === 'contact' && !contactDefile && reste > 24);
   }
-  pageContact.addEventListener('scroll', function () { if (pageContact.scrollTop > 8) contactDefile = true; document.body.style.setProperty('--dy', pageContact.scrollTop + 'px'); indiquerContact(); }, { passive: true });
+  pageContact.addEventListener('scroll', function () { if (pageContact.scrollTop > 8) contactDefile = true; if (!suitSeul) document.body.style.setProperty('--dy', pageContact.scrollTop + 'px'); indiquerContact(); }, { passive: true });
   addEventListener('resize', indiquerContact);
   // the scroll hint shows for a moment when Contact opens, then goes by itself
   let finIndice;
