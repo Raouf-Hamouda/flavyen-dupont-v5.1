@@ -3432,3 +3432,24 @@ body:not(.temps) .axe { visibility: hidden; }
   #intro #introSon { right: auto; left: calc(16px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); height: 26px; align-items: center; }
   #intro #introSon .ico { width: 26px; height: 26px; }
 }
+
+/* ---------- 8 Dec: the feel of the buttons. Every command answers the finger: it sinks a hair when pressed, the squares fill
+   under a tap as they do under a pointer, the speaker changes state in a slide and not in a jump, no grey tap flash */
+* { -webkit-tap-highlight-color: transparent; }
+.btn .k, .btn .ico { transition: transform .32s cubic-bezier(.2, .9, .25, 1), background-color .28s, border-color .28s; }
+.btn:active .k, .btn:active .ico { transform: scale(.93); transition-duration: .09s, .28s, .28s; }
+.btn:active .k b { background-size: 100% 100%; color: var(--papier); transition-duration: .12s; transition-delay: 0s; }
+#intro .btn:active .k b { color: #000; }
+.vues button, .filtres button, #langues button { transition: opacity .2s, color .25s, transform .32s cubic-bezier(.2, .9, .25, 1); }
+.vues button:active, .filtres button:active, #langues button:active { transform: scale(.96); opacity: .6; transition-duration: .09s; }
+.ico svg { transition: fill .28s, stroke .28s; }
+.ico .on, .ico .off { transition: opacity .22s; }
+.ico .on { display: inline; opacity: 0; }
+.btn.actif .ico .off { display: inline; opacity: 0; }
+.btn.actif .ico .on { opacity: 1; }
+@media (hover: hover) {
+  .btn:not(.actif):hover .ico { background-color: color-mix(in srgb, currentColor 16%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn:active .k, .btn:active .ico, .vues button:active, .filtres button:active, #langues button:active { transform: none; }
+}

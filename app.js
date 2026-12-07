@@ -359,7 +359,7 @@
   }
   function preparer(f) {
     if (f < 0 || ouvert) return;
-    if (unSeul) { if (!pool.size && !sobre && (pomme || sonOn)) pret(f); return; }
+    if (unSeul) { if (!pool.size && !sobre) pret(f); return; }
     // prepared only once the Sound is on (no idle Vimeo traffic); the first click then lands on ready players
     if (!sonOn || document.body.classList.contains('intro-on')) return;
     // the film under the playhead and the next one on the edit
@@ -377,10 +377,22 @@
     if (sonOn && !pomme && !ouvert && vwVoulu >= 0 && !fenetre.classList.contains('son')) { const f = vwVoulu; setTimeout(function () { if (vwVoulu === f && !ouvert) lancerVimeo(f); }, 0); }
   }, true);
   document.addEventListener('click', liberer, true);
+  // the sound never starts or stops dry: the volume slides (a phone ignores it and keeps its own volume keys)
+  const rampes = new WeakMap();
+  function fondre(p, de, a, ms, fin) {
+    clearInterval(rampes.get(p));
+    const t0 = performance.now();
+    const iv = setInterval(function () {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      p.setVolume(clamp(de + (a - de) * k, 0, 1)).catch(function () {});
+      if (k >= 1) { clearInterval(iv); if (fin) fin(); }
+    }, 40);
+    rampes.set(p, iv);
+  }
   function couperVimeo() {
     clearTimeout(vwT);
     clearTimeout(vwS);
-    if (vw) { vw.pause().catch(function () {}); }
+    if (vw) { const p = vw; fondre(p, niveau, 0, 150, function () { p.pause().catch(function () {}); }); }
     $$('iframe.courant', fenetre).forEach(function (fr) { fr.classList.remove('courant'); });
     vw = null;
     vwF = -1;
@@ -401,14 +413,15 @@
     const depart = d.duree ? Math.max(0, Math.floor(sousFrac * d.duree)) : 0;
     vwTemps = depart;
     vw = e.p;
+    clearInterval(rampes.get(e.p));
     e.fr.classList.add('courant');
     const suite = function () {
       if (vwF !== f) return;
-      e.p.setVolume(niveau).catch(function () {});
+      e.p.setVolume(0).catch(function () {});
       e.p.setPlaybackRate(1).catch(function () {});
       e.p.setCurrentTime(depart).catch(function () {});
       if (!e.libre) e.p.setMuted(true).catch(function () {});   // not freed yet: the picture plays, the next click brings the sound
-      e.p.play().catch(function () {});
+      e.p.play().then(function () { if (vwF === f) fondre(e.p, 0, niveau, 450); }).catch(function () { e.p.setVolume(niveau).catch(function () {}); });
     };
     const go = function () {
       if (vwF !== f) return;
@@ -432,8 +445,10 @@
     couperVimeo();
     if (f >= 0) vwT = setTimeout(() => lancerVimeo(f), 120);
   }
-  function reglerSon(on) {
+  // ONE sound choice for the whole site: what the visitor sets on the opening, on the main page or in a film holds everywhere
+  function reglerSon(on, choisi) {
     sonOn = on;
+    if (choisi && !joueur) poserSon(!on);
     sonB.classList.toggle('actif', on);
     if (on) { liberer(); setTimeout(function () { preparer(sousF); }, 0); }
     etiquetteSon();
@@ -442,7 +457,9 @@
   reglerSon(matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 700 && innerHeight >= 470 && !sobre && !leger);
   // Safari: its one player is made ready under the opening, so the click on Enter frees it
   setTimeout(function () { preparer(sousF >= 0 ? sousF : visibles[0]); }, 1200);
-  sonB.addEventListener('click', () => reglerSon(!sonOn));
+  sonB.addEventListener('click', () => reglerSon(!sonOn, true));
+  if (typeof window.fdSon === 'boolean') setTimeout(function () { reglerSon(window.fdSon, true); }, 0);
+  addEventListener('fd:son', function () { reglerSon(!!window.fdSon, true); });
   // the volume: five small squares beside each Sound button (main page and film). A click on a square, or the wheel over the
   // button, sets the level; it is kept for the next visit and applies to whatever is sounding
   let niveau = 1;
@@ -1368,7 +1385,7 @@ void main(){
     };
     im.src = nette(f);
   }
-  function etiquetteFilmSon() { $('#sonTxt').textContent = vmuet ? T('Son coupé', 'Muted', '음소거') : T('Son', 'Sound', '소리'); }
+  function etiquetteFilmSon() { $('#sonTxt').textContent = vmuet ? T('Son coupé', 'Sound off', '소리 끔') : T('Son', 'Sound', '소리'); }
   // muted by the browser, not by the viewer: the first tap on the film then brings the sound instead of pausing
   let muetForce = false;
   function poserSon(muet, force) {
@@ -1640,9 +1657,13 @@ void main(){
   function son() {
     if (!joueur) return;
     poserSon(!vmuet);
-    // unmuting inside the Vimeo frame: volume first, then the mute flag, then make sure the film is still playing
-    if (!vmuet) joueur.setVolume(niveau).catch(function () {});
-    joueur.setMuted(vmuet).catch(function () {}).then(function () { if (!vmuet && !vpause && ouvert) joueur.play().catch(function () {}); });
+    reglerSon(!vmuet);
+    const j = joueur;
+    // muting: the volume slides down, then the mute flag
+    if (vmuet) { fondre(j, niveau, 0, 160, function () { if (vmuet) j.setMuted(true).catch(function () {}); }); return; }
+    // unmuting inside the Vimeo frame: the mute flag inside the tap, the volume slides up, then make sure the film is still playing
+    j.setVolume(0).catch(function () {});
+    j.setMuted(false).catch(function () {}).then(function () { if (j !== joueur || vmuet) return; fondre(j, 0, niveau, 260); if (!vpause && ouvert) j.play().catch(function () {}); });
   }
   function aller(t) {
     if (joueur && vd) joueur.setCurrentTime(clamp(t, 0, vd - .2)).catch(function () {});

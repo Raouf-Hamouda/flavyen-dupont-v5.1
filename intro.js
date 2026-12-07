@@ -73,7 +73,7 @@
   // created on the first sound choice only, so its 500 KB is not fetched for visitors who stay silent
   let bed = null;
   const lit = () => { if (!bed) { bed = new Audio('riser.m4a'); bed.loop = true; } bed.currentTime = 0; bed.volume = .16; bed.play().catch(() => {}); };
-  const NOMS = ['Sound', 'Sound on'];
+  const NOMS = ['Sound off', 'Sound'];
   const son = el.querySelector('#introSon');
   son.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -83,6 +83,7 @@
     if (mode === 1) { lit(); } else bed && bed.pause();
     son.classList.toggle('actif', mode > 0); son.setAttribute('aria-pressed', mode > 0);
     son.querySelector('.mono').textContent = NOMS[mode];
+    window.fdSon = mode === 1; dispatchEvent(new Event('fd:son'));   // the choice made here holds for the whole site
   });
 
   // a hidden tab or a locked phone must not keep sounding; it comes back with the tab
