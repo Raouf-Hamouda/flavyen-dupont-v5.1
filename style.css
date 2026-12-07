@@ -3142,7 +3142,7 @@ body.net .outils, body.net #poignee, body.net #sonAccueil, body.net .filtres, bo
 
 /* ================= 7 Dec 2026: the new logo, and Flavyen's remarks of the day ================= */
 /* the opening: the stacked logo as a pane of glass. It starts as the long stem shared by the a and the d, drawn downwards, then opens on both sides */
-#intro .hangul { position: absolute; inset: 0; width: 100%; height: 100%; }
+#intro .goutte { position: absolute; inset: 0; width: 100%; height: 100%; }
 #intro .verre { inset: auto; left: 50%; top: 50%; width: min(76vw, calc(60vh * 2.9510)); aspect-ratio: 2.9510; transform: translate(-50%, -50%); opacity: 1; transition: none;
   -webkit-mask-image: url(logo/empile.svg); mask-image: url(logo/empile.svg); clip-path: inset(11.7% 70.2% 88.3% 25.5%); }
 #intro.in .verre { animation: logoOuvre 1.9s .25s both; }
@@ -3271,4 +3271,17 @@ body:not(.temps) .axe { visibility: hidden; }
 @supports (font: -apple-system-body) {
   #intro .verre { background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.84)); }
   #intro.clair .verre { background: linear-gradient(180deg, rgba(8,8,8,.86), rgba(8,8,8,.78)); }
+}
+/* the players made ready ahead wait out of sight, under the one that plays */
+#vimeo iframe { visibility: hidden; }
+#film #vimeo iframe.courant { visibility: inherit; }
+/* same screens: a soft halo keeps the name readable when a highlight passes behind it */
+#intro .ombre { position: absolute; inset: 0; pointer-events: none; }
+@media (max-width: 699px), (hover: none) {
+  #intro .ombre { filter: drop-shadow(0 0 10px rgba(0,0,0,.42)); }
+  #intro.clair .ombre { filter: drop-shadow(0 0 10px rgba(255,255,255,.45)); }
+}
+@supports (font: -apple-system-body) {
+  #intro .ombre { filter: drop-shadow(0 0 10px rgba(0,0,0,.42)); }
+  #intro.clair .ombre { filter: drop-shadow(0 0 10px rgba(255,255,255,.45)); }
 }

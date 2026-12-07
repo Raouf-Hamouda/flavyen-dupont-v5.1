@@ -156,6 +156,7 @@
     it.cadre.appendChild(vif);
     vif.play().catch(function () {});
     precharger(it.f);
+    if (!ouvert) preparerFilms(it.f, 350);
   }
   function quitter(it) {
     if (!it || survol !== it) return;
@@ -644,6 +645,7 @@ void main(){
       sousF = sous.f;
       cadrer(sous.f);
       preparer(sous.f);
+      if (!ouvert) preparerFilms(sous.f, 600);
     }
     // the hand moves fast: the playhead scrubs the film; it slows down: the film plays
     const ici = vue() === 'bande' && !ouvert;
@@ -1059,6 +1061,7 @@ void main(){
         el('span', 'cat mono', catNom(d.cat)), el('span', 'an mono', d.an && !String(d.i).includes(d.an) ? d.an : ''));
       function montrer(e) {
         flot.f = f;
+        preparerFilms(f, 150);
         $('img', flottant).src = affiche(f);
         // the hovered film plays in the little window, from its own loop
         vignetteV.classList.remove('vivant'); vignetteV.src = boucle(f); vignetteV.play().catch(function () {});
@@ -1105,56 +1108,88 @@ void main(){
   const cadreV = $('#vimeo');
   let joueur = null, vt = 0, vd = 0, vpause = false, vmuet = false, qualites = [], qualite = 'auto';
   const fa = $('#fa');
-  // The sound is on by default, and the viewer's choice is kept from film to film. A browser that refuses to start
-  // a film with sound gets it muted instead, and the button says so.
-  function monter(id) {
-    demonter();
-    if (!id) return;
+  // The sound is on by default, and the viewer's choice is kept from film to film.
+  // Safari and every iPhone only let a film sound if a tap reaches its player. So the players of the film in view and of
+  // the ones beside it are made ready ahead, stopped and muted (loge); the tap that opens a film unmutes them all (autoriser),
+  // and each then starts with its sound when its picture is in place. A film whose player was not ready in time starts
+  // muted, the button says so, and the first tap on it brings the sound.
+  const loge = new Map();
+  let logeT = 0;
+  function installer(f) {
+    if (loge.has(f)) return loge.get(f);
     const fr = el('iframe');
-    fr.src = `https://player.vimeo.com/video/${id}?autoplay=1&muted=${vmuet || !window.Vimeo ? 1 : 0}&controls=0&title=0&byline=0&portrait=0&dnt=1&playsinline=1`;
+    fr.src = `https://player.vimeo.com/video/${FILMS[f].vimeo}?autoplay=0&muted=1&controls=0&title=0&byline=0&portrait=0&dnt=1&playsinline=1`;
     fr.allow = 'autoplay; fullscreen; picture-in-picture';
     fr.tabIndex = -1;
     cadreV.appendChild(fr);
-    if (window.Vimeo) return attacher(fr);
+    const j = new window.Vimeo.Player(fr), e = { f, fr, j, pret: false, son: false };
+    loge.set(f, e);
+    j.ready().then(function () { e.pret = true; }).catch(function () {});
+    j.on('playing', function () { if (j === joueur && !e.parti) { e.parti = true; j.getMuted().then(function (m) { if (j === joueur && m !== vmuet) poserSon(m, m); }).catch(function () {}); } });
+    j.on('timeupdate', function (x) { if (j !== joueur) return; vt = x.seconds; vd = x.duration; if (vt > .05) cadreV.classList.add('on'); });
+    j.on('play', function () { if (j === joueur) vpause = false; });
+    j.on('pause', function () { if (j === joueur) vpause = true; });
+    j.on('ended', function () { if (j === joueur) voisin(1); });
+    return e;
+  }
+  const retirer = e => { loge.delete(e.f); tuer(e.j, e.fr); };
+  const voisinDe = (f, s) => visibles[(visibles.indexOf(f) + s + visibles.length) % visibles.length];
+  // once the eye rests on a film (strip, timeline, list), or while one plays: that film and its neighbours get their players
+  function preparerFilms(f, delai) {
+    clearTimeout(logeT);
+    logeT = setTimeout(function () {
+      if (!window.Vimeo || sobre || f < 0 || document.hidden || document.body.classList.contains('intro-on') || (ouvert && f !== courant)) return;
+      const voulus = [f, voisinDe(f, 1), ouvert ? null : voisinDe(f, -1)].filter(k => k != null && FILMS[k].vimeo);
+      for (const e of [...loge.values()]) if (!voulus.includes(e.f) && e.j !== joueur) retirer(e);
+      voulus.forEach(installer);
+    }, delai);
+  }
+  function autoriser() {
+    if (vmuet && !muetForce) return;
+    for (const e of loge.values()) if (e.pret && !e.son && e.j !== joueur) { e.son = true; e.j.setMuted(false).catch(function () { e.son = false; }); }
+  }
+  document.addEventListener('click', autoriser, true);
+  function monter(f) {
+    demonter();
+    const id = FILMS[f].vimeo;
+    if (!id) return;
+    if (window.Vimeo) return jouer(installer(f));
     // player.js is late or blocked: the film still plays muted; the controls come as soon as the API arrives, or are hidden after 5 s
+    const fr = el('iframe', 'courant');
+    fr.src = `https://player.vimeo.com/video/${id}?autoplay=1&muted=1&controls=0&title=0&byline=0&portrait=0&dnt=1&playsinline=1`;
+    fr.allow = 'autoplay; fullscreen; picture-in-picture';
+    fr.tabIndex = -1;
+    cadreV.appendChild(fr);
     fr.onload = () => cadreV.classList.add('on');
     film.classList.add('sansapi');
-    const tard = function () { if (fr.isConnected && !joueur && window.Vimeo) attacher(fr); };
+    const tard = function () { if (fr.isConnected && !joueur && window.Vimeo && ouvert && courant === f) { fr.remove(); jouer(installer(f)); } };
     addEventListener('vimeo-ready', tard, { once: true });
     setTimeout(tard, 5000);
   }
   const pv = document.querySelector('script[src*="player.vimeo.com/api"]');
   if (pv) pv.addEventListener('load', () => dispatchEvent(new Event('vimeo-ready')));
-  function attacher(fr) {
+  function jouer(e) {
     film.classList.remove('sansapi');
-    const j = joueur = new window.Vimeo.Player(fr);
-    let parti = false;
-    const verifier = () => j.getMuted().then(function (m) { if (j === joueur && m !== vmuet) poserSon(m, m); }).catch(function () {});
-    j.on('playing', function () { if (!parti) { parti = true; verifier(); } });
+    const j = joueur = e.j;
+    e.fr.classList.add('courant');
+    const ici = () => j === joueur && ouvert;
+    const muet = () => { if (!ici()) return; poserSon(true, true); return j.setMuted(true).then(() => j.play()).catch(function () {}); };
     j.ready().then(function () {
-      if (fr.src.includes('muted=1') && !vmuet) return j.setMuted(false).catch(function () {}).then(verifier);
-      // a phone usually refuses sound without a tap inside the film: start it muted at once rather than leave it stopped
-      if (!vmuet) j.play().catch(function (e) { if (j === joueur && ouvert && e && e.name === 'NotAllowedError') { poserSon(true, true); return j.setMuted(true).then(() => j.play()).catch(function () {}); } });
-      setTimeout(function () {
-        if (j !== joueur || parti || vt > 0 || vmuet || !ouvert) return;
-        j.getPaused().then(function (p) { if (p && j === joueur) { poserSon(true, true); return j.setMuted(true).then(() => j.play()); } }).catch(function () {});
-      }, 1500);
+      if (!ici()) return;
+      (vmuet ? j.setMuted(true) : e.son ? Promise.resolve() : j.setMuted(false)).catch(function () {}).then(() => ici() && j.play()).catch(function (x) { if (x && x.name === 'NotAllowedError') return muet(); });
+      // refused without a word: start it muted rather than leave it stopped
+      setTimeout(function () { if (ici() && !e.parti && !vt && !vmuet) j.getPaused().then(p => p && muet()).catch(function () {}); }, 2000);
+      // start at the sharpest quality this screen can show (4K on a big screen, 1080p on a phone: more would only be slower); the 화질 button then lets the viewer step down
+      return j.getQualities().then(function (qs) {
+        if (!ici()) return;
+        qualites = qs.map(q => q.id).filter(q => q !== 'auto').sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
+        if (!qualites.length) return;
+        qualites.push('auto');
+        const ecranP = Math.min(screen.width, screen.height) * (devicePixelRatio || 1) * .9;
+        return regler(qualites.filter(q => parseInt(q, 10) >= ecranP).pop() || qualites[0]);
+      });
     }).catch(function () {});
-    joueur.on('timeupdate', function (e) {
-      vt = e.seconds; vd = e.duration;
-      if (vt > .05) cadreV.classList.add('on');
-    });
-    joueur.on('play', function () { vpause = false; });
-    joueur.on('pause', function () { vpause = true; });
-    joueur.on('ended', () => voisin(1));
-    // start at the sharpest quality this screen can show (4K on a big screen, 1080p on a phone: more would only be slower); the 화질 button then lets the viewer step down
-    joueur.ready().then(() => joueur.getQualities()).then(function (qs) {
-      qualites = qs.map(q => q.id).filter(q => q !== 'auto').sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
-      if (!qualites.length) return;
-      qualites.push('auto');
-      const ecranP = Math.min(screen.width, screen.height) * (devicePixelRatio || 1) * .9;
-      return regler(qualites.filter(q => parseInt(q, 10) >= ecranP).pop() || qualites[0]);
-    }).catch(function () {});
+    preparerFilms(e.f, 2500);
   }
   function regler(q) {
     if (!joueur) return;
@@ -1200,12 +1235,16 @@ void main(){
   let muetForce = false;
   function poserSon(muet, force) {
     muetForce = !!force;
-    vmuet = muet; etiquetteFilmSon(); $('#son').classList.toggle('actif', !muet); }
+    vmuet = muet;
+    etiquetteFilmSon();
+    $('#son').classList.toggle('actif', !muet);
+  }
   function demonter() {
     cadreV.classList.remove('on');
-    if (joueur) tuer(joueur, cadreV.firstChild);
-    cadreV.innerHTML = '';
+    const enCours = [...loge.values()].find(e => e.j === joueur);
     joueur = null;
+    if (enCours) retirer(enCours);
+    $$('iframe.courant', cadreV).forEach(fr => fr.remove());
     vt = vd = 0; vpause = false;
     qualites = []; qualite = 'auto';
     $('#qualite').classList.remove('dispo');
@@ -1225,7 +1264,7 @@ void main(){
     construireTuiles();
     fiche(f, n);
     affichee = 0;
-    if (attendre) demonter(); else { monter(d.vimeo); nettete(f); }
+    if (attendre) demonter(); else { monter(f); nettete(f); }
   }
   // a command in the site's own form: squares holding a Korean word, captioned in French
   function carres(ko, fr, tag) {
@@ -1323,7 +1362,7 @@ void main(){
       if (!ouvert || fermant) return;
       film.classList.add('pret');
       eveil();
-      if (courant === f) { monter(FILMS[f].vimeo); nettete(f); }
+      if (courant === f) { monter(f); nettete(f); }
     }, 1050)];
   }
   function fermer() {
@@ -1367,6 +1406,7 @@ void main(){
       fermant = false;
       ouvert = false;
       demonter();
+      preparerFilms(courant, 600);
       dernierGeste = performance.now();
       luF = -1;
       if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
@@ -1420,7 +1460,7 @@ void main(){
         void fa.offsetWidth;
         fa.style.transition = '';
         atterrir();
-        if (ouvert) monter(FILMS[suivant].vimeo);
+        if (ouvert) monter(suivant);
       };
     };
     im.decode ? im.decode().then(partir, partir) : (im.onload = im.onerror = partir);
