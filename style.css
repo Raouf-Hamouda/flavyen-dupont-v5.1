@@ -3142,7 +3142,6 @@ body.net .outils, body.net #poignee, body.net #sonAccueil, body.net .filtres, bo
 
 /* ================= 7 Dec 2026: the new logo, and Flavyen's remarks of the day ================= */
 /* the opening: the stacked logo as a pane of glass. It starts as the long stem shared by the a and the d, drawn downwards, then opens on both sides */
-#intro .goutte { position: absolute; inset: 0; width: 100%; height: 100%; }
 #intro .verre { inset: auto; left: 50%; top: 50%; width: min(76vw, calc(60vh * 2.9510)); aspect-ratio: 2.9510; transform: translate(-50%, -50%); opacity: 1; transition: none;
   -webkit-mask-image: url(logo/empile.svg); mask-image: url(logo/empile.svg); clip-path: inset(11.7% 70.2% 88.3% 25.5%); }
 #intro.in .verre { animation: logoOuvre 1.9s .25s both; }
@@ -3285,3 +3284,11 @@ body:not(.temps) .axe { visibility: hidden; }
   #intro .ombre { filter: drop-shadow(0 0 10px rgba(0,0,0,.42)); }
   #intro.clair .ombre { filter: drop-shadow(0 0 10px rgba(255,255,255,.45)); }
 }
+/* a film opens: its controls come in from the edges once it fills the screen, the black comes sooner, the film fades in faster */
+#film .ui { transition: opacity .5s, transform .8s cubic-bezier(.16,1,.3,1); }
+#film .ui.haut { transform: translateY(-16px); }
+#film .ui.bas { transform: translateY(16px); }
+#film.pret .ui { transform: none; }
+#film .noir { transition: opacity .55s; }
+#vimeo { transition: opacity .4s; }
+@media (prefers-reduced-motion: reduce) { #film .ui.haut, #film .ui.bas { transform: none; } }

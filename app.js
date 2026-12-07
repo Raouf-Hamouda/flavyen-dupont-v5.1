@@ -299,7 +299,8 @@
   const fim = fenetre.appendChild(new Image());
   fim.alt = '';
   fim.decoding = 'async';
-  // Sound on the main page, off until asked for. The previews are silent files, so with the sound on the window
+  // Sound on the main page, on by default where its button shows (wide screens); the click on Enter is the visitor's
+  // gesture that lets the browser play it. The previews are silent files, so with the sound on the window
   // plays the film itself, from Vimeo, once the playhead rests on it: the film fades in over its preview, the
   // window takes the film's true shape, and the playhead reads the film's real timecode. Moving on cuts it.
   const sonB = $('#sonAccueil');
@@ -307,6 +308,9 @@
   // the Vimeo players are prepared ahead (paused, loaded) for the film under the playhead and its neighbours, so that
   // when the playhead rests the film starts at once instead of waiting for a player to load
   const pool = new Map();
+  // Safari only lets a player sound once a click has reached it: there ONE player is made ready ahead, the click on
+  // Sound frees it, and every film then goes through that same player, so the sound never drops
+  const pomme = /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
   // destroy() unregisters the player's listeners and removes its iframe
   const tuer = (p, fr) => { try { p.destroy().catch(function () {}); } catch (x) { fr.remove(); } };
   function pret(f, direct, depart) {
@@ -315,15 +319,16 @@
     const d = FILMS[f];
     if (!d.vimeo || !window.Vimeo) return null;
     const fr = el('iframe');
-    fr.src = `https://player.vimeo.com/video/${d.vimeo}?autoplay=${direct ? 1 : 0}&muted=0&loop=1&controls=0&title=0&byline=0&portrait=0&dnt=1&playsinline=1${direct ? '#t=' + (depart || 0) + 's' : ''}`;
+    fr.src = `https://player.vimeo.com/video/${d.vimeo}?autoplay=${direct ? 1 : 0}&muted=${pomme && !direct ? 1 : 0}&loop=1&controls=0&title=0&byline=0&portrait=0&dnt=1&playsinline=1${direct ? '#t=' + (depart || 0) + 's' : ''}`;
     fr.allow = 'autoplay; fullscreen';
     fr.tabIndex = -1; fr.setAttribute('aria-hidden', 'true');
     fenetre.appendChild(fr);
     const p = new window.Vimeo.Player(fr);
-    e = { f, fr, p, pret: false };
+    e = { f, fr, p, pret: false, libre: !pomme };
     p.ready().then(function () { e.pret = true; }).catch(function () {});
     p.on('timeupdate', function (ev) {
-      if (vwF !== f) return;
+      if (vwF !== e.f) return;
+      const d = FILMS[e.f];
       vwTemps = ev.seconds;
       // the film is really playing: it takes the window over, in its own shape
       if (ev.seconds > .05 && !fenetre.classList.contains('son')) {
@@ -333,19 +338,31 @@
     });
     pool.set(f, e);
     for (const [k, o] of pool) {
-      if (pool.size <= 3) break;
+      if (pool.size <= 3 || pomme) break;
       if (k !== vwF && k !== f) { tuer(o.p, o.fr); pool.delete(k); }
     }
     return e;
   }
   function preparer(f) {
+    if (f < 0 || ouvert) return;
+    if (pomme) { if (!pool.size && !sobre) pret(f); return; }
     // prepared only once the Sound is on (no idle Vimeo traffic); the first click then lands on ready players
-    if (f < 0 || !sonOn || document.body.classList.contains('intro-on')) return;
+    if (!sonOn || document.body.classList.contains('intro-on')) return;
     // the film under the playhead and the next one on the edit
     const i = items.findIndex(it => it.f === f);
     pret(f);
     if (i >= 0) { pret(items[(i + 1) % items.length].f); }
   }
+  // inside a click: the players that are ready get the right to sound
+  function liberer() {
+    if (!pomme || !sonOn) return;
+    for (const e of pool.values()) if (e.pret && !e.libre) { e.libre = true; e.p.setMuted(false).catch(function () { e.libre = false; }); }
+  }
+  // a browser that refused the sound before any click: the first click starts the film under the playhead again
+  document.addEventListener('click', function () {
+    if (sonOn && !pomme && !ouvert && vwVoulu >= 0 && !fenetre.classList.contains('son')) { const f = vwVoulu; setTimeout(function () { if (vwVoulu === f && !ouvert) lancerVimeo(f); }, 0); }
+  }, true);
+  document.addEventListener('click', liberer, true);
   function couperVimeo() {
     clearTimeout(vwT);
     clearTimeout(vwS);
@@ -360,8 +377,10 @@
     const d = FILMS[f];
     if (!sonOn || !d.vimeo || !window.Vimeo) return;
     clearTimeout(vwS);
-    const e = pret(f);
+    const e = pomme && pool.size ? pool.values().next().value : pret(f);
     if (!e) return;
+    const autre = e.f !== f;
+    if (autre) { pool.delete(e.f); e.f = f; pool.set(f, e); }
     vwF = f;
     vwTaux = 1;
     // the film starts where the playhead stands on its clip, so sound and timecode agree from the first frame
@@ -369,14 +388,20 @@
     vwTemps = depart;
     vw = e.p;
     e.fr.classList.add('courant');
-    const go = function () {
+    const suite = function () {
       if (vwF !== f) return;
       e.p.setVolume(1).catch(function () {});
       e.p.setPlaybackRate(1).catch(function () {});
       e.p.setCurrentTime(depart).catch(function () {});
+      if (!e.libre) e.p.setMuted(true).catch(function () {});   // not freed yet: the picture plays, the next click brings the sound
       e.p.play().catch(function () {});
     };
+    const go = function () {
+      if (vwF !== f) return;
+      autre ? e.p.loadVideo(isNaN(+d.vimeo) ? 'https://vimeo.com/' + d.vimeo : +d.vimeo).then(suite).catch(function () {}) : suite();
+    };
     e.pret ? go() : e.p.ready().then(go).catch(function () {});
+    if (pomme) return;
     // safety net: if the prepared player has not started the film soon, load a fresh one that starts by itself (the way it always worked)
     vwS = setTimeout(function () {
       if (vwF !== f || pool.get(f) !== e || fenetre.classList.contains('son') || !sonOn) return;
@@ -396,11 +421,13 @@
   function reglerSon(on) {
     sonOn = on;
     sonB.classList.toggle('actif', on);
-    if (on) setTimeout(function () { preparer(sousF); }, 0);
+    if (on) { liberer(); setTimeout(function () { preparer(sousF); }, 0); }
     etiquetteSon();
   }
   function etiquetteSon() { $('.mono', sonB).textContent = sonOn ? T('Son', 'Sound', '소리') : T('Son coupé', 'Sound off', '소리 끔'); }
-  reglerSon(false);
+  reglerSon(matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 700 && innerHeight >= 470 && !sobre && !leger);
+  // Safari: its one player is made ready under the opening, so the click on Enter frees it
+  if (pomme) setTimeout(function () { preparer(sousF >= 0 ? sousF : visibles[0]); }, 1200);
   sonB.addEventListener('click', () => reglerSon(!sonOn));
 
   // zoom and track height have no buttons: cmd + wheel, pinch, + - 0 for the zoom; alt + wheel, shift + up / down, or the hidden handle under the tracks for the height
@@ -1114,7 +1141,9 @@ void main(){
   // and each then starts with its sound when its picture is in place. A film whose player was not ready in time starts
   // muted, the button says so, and the first tap on it brings the sound.
   const loge = new Map();
-  let logeT = 0;
+  // retenu: the film already runs under a transition and only shows once it is over
+  let logeT = 0, retenu = false;
+  const devoiler = function () { retenu = false; if (joueur && vt > .05) cadreV.classList.add('on'); };
   function installer(f) {
     if (loge.has(f)) return loge.get(f);
     const fr = el('iframe');
@@ -1126,7 +1155,7 @@ void main(){
     loge.set(f, e);
     j.ready().then(function () { e.pret = true; }).catch(function () {});
     j.on('playing', function () { if (j === joueur && !e.parti) { e.parti = true; j.getMuted().then(function (m) { if (j === joueur && m !== vmuet) poserSon(m, m); }).catch(function () {}); } });
-    j.on('timeupdate', function (x) { if (j !== joueur) return; vt = x.seconds; vd = x.duration; if (vt > .05) cadreV.classList.add('on'); });
+    j.on('timeupdate', function (x) { if (j !== joueur) return; vt = x.seconds; vd = x.duration; if (vt > .05 && !retenu) cadreV.classList.add('on'); });
     j.on('play', function () { if (j === joueur) vpause = false; });
     j.on('pause', function () { if (j === joueur) vpause = true; });
     j.on('ended', function () { if (j === joueur) voisin(1); });
@@ -1139,7 +1168,7 @@ void main(){
     clearTimeout(logeT);
     logeT = setTimeout(function () {
       if (!window.Vimeo || sobre || f < 0 || document.hidden || document.body.classList.contains('intro-on') || (ouvert && f !== courant)) return;
-      const voulus = [f, voisinDe(f, 1), ouvert ? null : voisinDe(f, -1)].filter(k => k != null && FILMS[k].vimeo);
+      const voulus = [f, pomme || ouvert ? voisinDe(f, 1) : null].filter(k => k != null && FILMS[k].vimeo);
       for (const e of [...loge.values()]) if (!voulus.includes(e.f) && e.j !== joueur) retirer(e);
       voulus.forEach(installer);
     }, delai);
@@ -1189,7 +1218,7 @@ void main(){
         return regler(qualites.filter(q => parseInt(q, 10) >= ecranP).pop() || qualites[0]);
       });
     }).catch(function () {});
-    preparerFilms(e.f, 2500);
+    preparerFilms(e.f, 700);
   }
   function regler(q) {
     if (!joueur) return;
@@ -1241,6 +1270,7 @@ void main(){
   }
   function demonter() {
     cadreV.classList.remove('on');
+    retenu = false;
     const enCours = [...loge.values()].find(e => e.j === joueur);
     joueur = null;
     if (enCours) retirer(enCours);
@@ -1332,6 +1362,18 @@ void main(){
     if (choisie) choisie.style.visibility = 'hidden';
   }
   // the rest of the site is inert while the film is open, so Tab and screen readers stay inside it
+  // the page behind falls back in depth while a film comes forward, and rises again when it leaves (wide screens)
+  let recul = [];
+  function profondeur(on) {
+    recul.forEach(a => a.cancel()); recul = [];
+    if (leger || vertical || !matchMedia('(hover: hover)').matches) return;
+    const loin = { transform: 'scale(.9)', filter: 'blur(14px)', opacity: 0 }, pres = { transform: 'none', filter: 'blur(0px)', opacity: 1 };
+    recul = $$('.tete, #bande, #liste, #contact, #sonAccueil, #lu, #regle, .axe, .pied').filter(e => getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity > 0).map(e => e.animate(on ? [pres, loin] : [loin, pres],
+      { duration: on ? 900 : 750, easing: on ? 'cubic-bezier(.3,0,.2,1)' : 'cubic-bezier(.16,1,.3,1)', delay: on ? 0 : 120, fill: 'both' }));
+    if (!on) recul.forEach(a => { a.onfinish = () => a.cancel(); });
+  }
+  const serre = r => ({ left: r.left + r.width * .035, top: r.top + r.height * .035, width: r.width * .93, height: r.height * .93 });
+  const large = r => ({ left: r.left - r.width * .03, top: r.top - r.height * .03, width: r.width * 1.06, height: r.height * 1.06 });
   const fond = on => $$('.tete, #bande, #liste, #contact').forEach(e => { e.inert = on; });
   let fermant = false, finFermer = null, tOuvrir = [], opener = null;
   function ouvrir(f, rect, depuis) {
@@ -1351,19 +1393,22 @@ void main(){
     fond(true);
     $('#retour').focus({ preventScroll: true });
     charger(f, true);
+    // the film draws back a little, then bursts to the full screen and settles; it already loads underneath
+    profondeur(true);
     const a = fv.animate([
-      Object.assign(boite(rect), { easing: 'cubic-bezier(.2,.8,.2,1)' }),
-      Object.assign(boite(leve(rect)), { offset: .3, easing: COURBE }),
+      Object.assign(boite(rect), { easing: 'cubic-bezier(.4,0,.6,1)' }),
+      Object.assign(boite(serre(rect)), { offset: .2, easing: 'cubic-bezier(.66,0,.12,1)' }),
       ecran(),
-    ], { duration: 1300, fill: 'both' });
+    ], { duration: 1250, fill: 'both' });
     a.onfinish = function () { a.cancel(); };
-    tOuvrir = [setTimeout(function () { if (ouvert && !fermant) film.classList.add('sombre'); }, 330),
+    tOuvrir = [setTimeout(function () { if (ouvert && !fermant) film.classList.add('sombre'); }, 150),
+    setTimeout(function () { if (ouvert && !fermant && courant === f) { monter(f); retenu = true; } }, 220),
     setTimeout(function () {
       if (!ouvert || fermant) return;
       film.classList.add('pret');
       eveil();
-      if (courant === f) { monter(f); nettete(f); }
-    }, 1050)];
+      if (courant === f) { nettete(f); devoiler(); }
+    }, 1000)];
   }
   function fermer() {
     if (!ouvert || fermant) return;
@@ -1375,7 +1420,6 @@ void main(){
     film.removeAttribute('role'); film.removeAttribute('aria-modal'); film.removeAttribute('aria-label');
     info(false);
     atterrir();
-    fa.classList.remove('on');
     film.classList.remove('pret', 'repos', 'sombre', 'attente', 'sansapi');
     clearTimeout(repos);
     demonter();
@@ -1391,15 +1435,24 @@ void main(){
       if (it) { rect = it.el.getBoundingClientRect(); place = it.el; }
     }
     cacher(place);
+    profondeur(false);
     const a = fv.animate([
-      Object.assign(ecran(), { easing: COURBE }),
-      Object.assign(boite(leve(rect)), { offset: .7, easing: 'cubic-bezier(.3,1.5,.5,1)' }),
+      Object.assign(ecran(), { easing: 'cubic-bezier(.6,0,.1,1)' }),
+      Object.assign(boite(large(rect)), { offset: .7, easing: 'cubic-bezier(.3,1.5,.5,1)' }),
       boite(rect),
-    ], { duration: 1150, fill: 'both' });
-    setTimeout(() => document.body.classList.remove('sorti'), 520);
+    ], { duration: 900, fill: 'both' });
+    // the sharp picture of the film shrinks with it and melts into the moving preview: nothing is left hanging over the page
+    const b = fa.classList.contains('on') ? fa.animate([
+      Object.assign(ecran(), { opacity: 1, easing: 'cubic-bezier(.6,0,.1,1)' }),
+      Object.assign(boite(large(rect)), { opacity: 0, offset: .7 }),
+      Object.assign(boite(rect), { opacity: 0 }),
+    ], { duration: 900, fill: 'both' }) : null;
+    setTimeout(() => document.body.classList.remove('sorti'), 200);
     finFermer = function () {
       finFermer = null;
       a.cancel();
+      fa.style.transition = 'none'; fa.classList.remove('on'); void fa.offsetWidth; fa.style.transition = '';
+      if (b) b.cancel();
       fv.pause();
       cacher(null);
       document.body.classList.remove('film', 'sorti');
@@ -1407,6 +1460,7 @@ void main(){
       ouvert = false;
       demonter();
       preparerFilms(courant, 600);
+      preparer(sousF);
       dernierGeste = performance.now();
       luF = -1;
       if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
@@ -1448,7 +1502,9 @@ void main(){
       arrive.src = im.src;
       ajuster(arrive, suivant);
       arrive.classList.add('on');
-      const o = { duration: 950, easing: COURBE, fill: 'both' };
+      retenu = true;
+      monter(suivant); retenu = true;
+      const o = { duration: 620, easing: 'cubic-bezier(.6,0,.1,1)', fill: 'both' };
       vol = [
         dessous.animate([{ transform: 'none' }, { transform: `translateX(${-sens * 100}%)` }], o),
         arrive.animate([{ transform: `translateX(${sens * 100}%)` }, { transform: 'none' }], o),
@@ -1460,10 +1516,13 @@ void main(){
         void fa.offsetWidth;
         fa.style.transition = '';
         atterrir();
-        if (ouvert) monter(suivant);
+        devoiler();
       };
     };
-    im.decode ? im.decode().then(partir, partir) : (im.onload = im.onerror = partir);
+    // the sharp still has 250 ms to arrive, then the slide goes anyway
+    let parti = false; const une = function () { if (!parti) { parti = true; partir(); } };
+    setTimeout(une, 250);
+    im.decode ? im.decode().then(une, une) : (im.onload = im.onerror = une);
   }
   function basculer() {
     if (joueur) vpause ? joueur.play().catch(function () {}) : joueur.pause().catch(function () {});

@@ -39,19 +39,19 @@
   };
   const ivContraste = setInterval(contraste, 90);
   const lance = (i) => { const v = vs[i]; v.src = `${DIR}${CLIPS[n++ % CLIPS.length]}.mp4`; v.currentTime = 0; return v.play().catch(() => {}); };
-  // the next extract loads underneath and already runs there, silent and at half speed: it is what the glass drop shows
-  const SOUS = .5;
-  const glisser = v => { v.dataset.passe = ''; v.muted = true; v.src = `${DIR}${CLIPS[n % CLIPS.length]}.mp4`; v.load(); if (goutte) { v.playbackRate = v.defaultPlaybackRate = SOUS; v.play().catch(() => {}); } };
+  // the next extract loads underneath, silent
+  const glisser = v => { v.dataset.passe = ''; v.muted = true; v.src = `${DIR}${CLIPS[n % CLIPS.length]}.mp4`; v.load(); };
   const prochain = () => glisser(vs[1 - cur]);
-  // every extract holds the screen one second, then a hard cut to the one underneath, which goes on from where it was
-  let depuis = 0;
+  // the cut waits for the new extract to have a picture on it (150 ms at most): no black flash between two shots
+  const peinte = v => new Promise(ok => { setTimeout(ok, 150); if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => ok()); else requestAnimationFrame(() => ok()); });
+  // every extract holds the screen one second, then a hard cut to the one underneath
   const ivCoupe = setInterval(() => {
-    const a = vs[cur], now = performance.now(); if (!a.duration || !depuis || document.hidden) return;
-    if (now - depuis >= COUPE * 1000 && !a.dataset.passe) {
+    const a = vs[cur]; if (!a.duration || document.hidden) return;
+    if (a.currentTime >= COUPE && !a.dataset.passe) {
       a.dataset.passe = '1'; const b = vs[1 - cur]; n++;
-      if (b.currentTime > .56) b.currentTime = 0;
-      b.defaultPlaybackRate = b.playbackRate = 1; b.muted = mode !== 1; b.volume = 0;
-      b.play().catch(() => {}).then(() => { b.style.opacity = 1; a.style.opacity = 0; depuis = performance.now(); rampe(b, 0, 1); rampe(a, a.volume, 0, () => a.pause());
+      if (b.currentTime) b.currentTime = 0;
+      b.muted = mode !== 1; b.volume = 0;
+      b.play().catch(() => {}).then(() => peinte(b)).then(() => { b.style.opacity = 1; a.style.opacity = 0; rampe(b, 0, 1); rampe(a, a.volume, 0, () => a.pause());
         // only now that it is off screen does the old player fetch the next extract
         setTimeout(() => { if (!out) glisser(a); }, 120);
       });
@@ -60,11 +60,8 @@
   }, 30);
   // a clip that fails to load is skipped: point it at the next extract
   vs.forEach(v => v.addEventListener('error', () => { if (!v.getAttribute('src')) return; v.src = `${DIR}${CLIPS[n++ % CLIPS.length]}.mp4`; v.load(); if (v === vs[cur]) v.play().catch(() => {}); }));
-  // a drop of glass under the hand, with the next shot inside (goutte.js)
-  const enHaut = () => vs[0].style.opacity === '1' ? 0 : vs[1].style.opacity === '1' ? 1 : -1;
-  const goutte = window.GOUTTE ? window.GOUTTE(el, () => { const k = enHaut(); return k < 0 ? [] : [vs[k], vs[1 - k]]; }) : null;
   const demarre = () => {
-    lance(0).then(() => { vs[0].style.opacity = 1; depuis = performance.now(); el.dispatchEvent(new Event('parti')); });
+    lance(0).then(() => { vs[0].style.opacity = 1; el.dispatchEvent(new Event('parti')); });
     // the second buffer waits for the first clip to play
     vs[0].addEventListener('playing', prochain, { once: true });
   };
@@ -120,7 +117,7 @@
     [el.querySelector('.verre')].forEach(e => { if (!e) return; e.style.transition = 'none'; e.style.opacity = 0; e.style.visibility = 'hidden'; });
     [el.querySelector('.role'), el.querySelector('#introSon'), el.querySelector('#introEntrer')].forEach(e => a(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 }));
     a(cadre, [{ clipPath: 'inset(0 0 0 0)', backgroundColor: 'rgba(0,0,0,0)' }, { clipPath: fin, offset: .62, easing: DOUX }, { clipPath: fin, offset: .8 }, { clipPath: fin }], { duration: D });
-    (goutte ? vs.concat(goutte.cv) : vs).forEach(x => a(x, [{ opacity: +getComputedStyle(x).opacity }, { opacity: +getComputedStyle(x).opacity, offset: .36 }, { opacity: 0, offset: .6 }, { opacity: 0 }], { duration: D }));
+    vs.forEach(x => a(x, [{ opacity: +getComputedStyle(x).opacity }, { opacity: +getComputedStyle(x).opacity, offset: .36 }, { opacity: 0, offset: .6 }, { opacity: 0 }], { duration: D }));
     a(el.querySelector('.voile'), [{ opacity: 1 }, { opacity: 0, offset: .6 }, { opacity: 0 }], { duration: D });
     a(cadre, [{ backgroundColor: 'rgb(0,0,0)' }, { backgroundColor: 'rgba(12,12,12,.4)', offset: .62 }, { backgroundColor: 'rgba(12,12,12,0)', offset: 1 }], { duration: D, composite: 'replace' });
     // the site's own entrance, same curves and timings as the passage
@@ -131,7 +128,7 @@
     ['.axe', '#lu', '#regle', '.tete'].forEach(q => document.querySelectorAll(q).forEach(e => a(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: D - 520 })));
     a(titres, [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: D - 700, easing: SORTIE });
     a(fen, [{ opacity: 1, transform: 'translateX(-50%) scaleY(0)' }, { opacity: 1, transform: 'translateX(-50%) scaleY(1)' }], { duration: 700, delay: D - 860, easing: SORTIE });
-    setTimeout(() => { el.hidden = true; vs.forEach(x => { x.pause(); x.removeAttribute('src'); x.load(); }); bed && bed.pause(); mine.forEach(x => x.cancel()); clearInterval(ivContraste); clearInterval(ivCoupe); goutte && goutte.stop(); }, D + 100);
+    setTimeout(() => { el.hidden = true; vs.forEach(x => { x.pause(); x.removeAttribute('src'); x.load(); }); bed && bed.pause(); mine.forEach(x => x.cancel()); clearInterval(ivContraste); clearInterval(ivCoupe); }, D + 100);
   };
   el.querySelector('#introEntrer').addEventListener('click', (e) => { e.stopPropagation(); enter(); });
   // a tap anywhere enters
