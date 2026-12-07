@@ -118,8 +118,10 @@
     survol = null;
     piste.classList.remove('survol');
     const vw = innerWidth, n = visibles.length;
-    if (vertical) { L = bandeEl.clientHeight; W = vw < 700 ? Math.min(vw - 32, Math.max(150, (L - 40) * .62 * 1.5)) : clamp(Math.min(vw * .44, (L - 40) * .62 * 1.5), 360, 900); S = W / 1.5; X0 = vw < 700 ? (vw - W) / 2 : (vw - W) / 2; }
-    else { W = clamp(vw * .156, 150, 290); S = W; L = vw; }
+    if (vertical) { L = bandeEl.clientHeight; const R = vw < 700 ? 4 / 3 : 1.5;   // narrow screens: the film runs edge to edge and stands taller (4:3), so it fills the screen
+      W = vw < 700 ? Math.min(vw, Math.max(150, (L - 40) * .76 * R)) : clamp(Math.min(vw * .44, (L - 40) * .62 * 1.5), 360, 900); S = W / R; X0 = (vw - W) / 2;
+      document.documentElement.style.setProperty('--h', S + 'px'); }
+    else { W = clamp(vw * .156, 150, 290); S = W; L = vw; document.documentElement.style.removeProperty('--h'); }
     PAS = S + (vertical ? 8 : 10);
     document.documentElement.style.setProperty('--w', W + 'px');
     if (!n) { span = 0; return; }

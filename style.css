@@ -3312,3 +3312,30 @@ body:not(.temps) .axe { visibility: hidden; }
   }
   @media (prefers-reduced-motion: reduce) { #intro.in .verre { animation: none; } }
 }
+
+/* ================= 7 Dec 2026, night ================= */
+/* the name is made of its letters, each one its own piece of glass. The long stem shared by the a and the d lands first,
+   then the letters follow it one by one, outwards on both lines: each rises a little, comes into focus and settles */
+#intro { --vf: blur(18px) saturate(1.5) brightness(1.5); --vb: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.34)); }
+#intro.clair { --vf: blur(18px) saturate(1.3) brightness(.62); --vb: linear-gradient(180deg, rgba(0,0,0,.26), rgba(0,0,0,.1)); }
+@media (max-width: 699px), (hover: none) {
+  #intro { --vb: linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.84)); }
+  #intro.clair { --vb: linear-gradient(180deg, rgba(8,8,8,.86), rgba(8,8,8,.78)); }
+}
+@supports (font: -apple-system-body) {
+  #intro { --vb: linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.84)); }
+  #intro.clair { --vb: linear-gradient(180deg, rgba(8,8,8,.86), rgba(8,8,8,.78)); }
+}
+#intro .verre, #intro.clair .verre, #intro.in .verre { clip-path: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; animation: none; }
+#intro .verre i { position: absolute; display: block; opacity: 0; will-change: transform, opacity, filter;
+  -webkit-backdrop-filter: var(--vf); backdrop-filter: var(--vf); background: var(--vb);
+  -webkit-mask: var(--m) center / 100% 100% no-repeat; mask: var(--m) center / 100% 100% no-repeat; }
+#intro.in .verre i { animation: lettre 1.25s calc(.3s + var(--k) * 85ms) cubic-bezier(.2,.75,.2,1) both; }
+@keyframes lettre {
+  0% { opacity: 0; transform: translateY(26%); filter: blur(14px); }
+  45% { opacity: 1; }
+  100% { opacity: 1; transform: none; filter: blur(0); }
+}
+@media (prefers-reduced-motion: reduce) { #intro .verre i, #intro.in .verre i { animation: none; opacity: 1; } }
+/* narrow screens: the films run edge to edge, so the ruler rides on the picture and takes the opposite tone of what is under it */
+@media (max-width: 699px) { #regle { filter: invert(1); mix-blend-mode: difference; } }
