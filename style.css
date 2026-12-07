@@ -3425,3 +3425,10 @@ body:not(.temps) .axe { visibility: hidden; }
   body:not(.temps) #sonAccueil .ico svg { width: 11px; height: 11px; }
   body:not(.temps) #sonAccueil .mono { display: inline; font-size: 10px; letter-spacing: .05em; line-height: 18px; color: inherit; text-transform: uppercase; }
 }
+
+/* Opening screen on the phone: Sound box the same size as the Enter boxes, on the left margin */
+@media (max-width: 699px) {
+  #intro #introEntrer { right: calc(16px + env(safe-area-inset-right)); }
+  #intro #introSon { right: auto; left: calc(16px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); height: 26px; align-items: center; }
+  #intro #introSon .ico { width: 26px; height: 26px; }
+}
