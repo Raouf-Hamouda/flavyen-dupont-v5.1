@@ -120,7 +120,8 @@
     const vw = innerWidth, n = visibles.length;
     if (vertical) { L = bandeEl.clientHeight; const R = vw < 700 ? 4 / 3 : 1.5;   // narrow screens: the film runs edge to edge and stands taller (4:3), so it fills the screen
       W = vw < 700 ? Math.min(vw, Math.max(150, (L - 40) * .76 * R)) : clamp(Math.min(vw * .44, (L - 40) * .62 * 1.5), 360, 900); S = W / R; X0 = (vw - W) / 2;
-      document.documentElement.style.setProperty('--h', S + 'px'); }
+      document.documentElement.style.setProperty('--h', S + 'px');
+      document.documentElement.style.setProperty('--fy', (bandeEl.offsetTop + (L - S) / 2).toFixed(1) + 'px'); }
     else { W = clamp(vw * .156, 150, 290); S = W; L = vw; document.documentElement.style.removeProperty('--h'); }
     PAS = S + (vertical ? 8 : 10);
     document.documentElement.style.setProperty('--w', W + 'px');
@@ -283,6 +284,14 @@
     if (vertical && proche && survol !== proche && Math.abs(vs) < 140) { quitter(survol); survoler(proche); }
     const penche = vertical || leger ? '0' : (-lean * .22).toFixed(2);
     if (penche !== roulePenche) titres.style.transform = `skewX(${roulePenche = penche}deg)`;
+    // narrow screens, Sound on: once the strip rests, the film on the line plays itself, with its sound, over its silent
+    // extract; scrolling on cuts it (the same player and the same rules as the window of the wide screens)
+    if (proche && innerWidth < 700) {
+      sousFrac = 0;
+      const calme = sonOn && vue() === 'bande' && !ouvert && !glisse.on && !enPassage
+        && (vwVoulu === proche.f ? Math.abs(vs) < 140 : Math.abs(vs) < 30 && now - dernierGeste > 450);
+      sonner(calme ? proche.f : -1);
+    }
     lire(proche);
   }
 
@@ -429,7 +438,7 @@
     if (on) { liberer(); setTimeout(function () { preparer(sousF); }, 0); }
     etiquetteSon();
   }
-  function etiquetteSon() { $('.mono', sonB).textContent = sonOn ? T('Son', 'Sound', '소리') : T('Son coupé', 'Sound off', '소리 끔'); }
+  function etiquetteSon() { const t = sonOn ? T('Son', 'Sound', '소리') : T('Son coupé', 'Sound off', '소리 끔'); $('.mono', sonB).textContent = t; sonB.setAttribute('aria-label', t); sonB.setAttribute('aria-pressed', sonOn); }
   reglerSon(matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 700 && innerHeight >= 470 && !sobre && !leger);
   // Safari: its one player is made ready under the opening, so the click on Enter frees it
   setTimeout(function () { preparer(sousF >= 0 ? sousF : visibles[0]); }, 1200);
@@ -1117,15 +1126,21 @@ void main(){
       roleEl.title = d.role || '';   // the cell ellipsizes, hover reads it in full
       r.append(el('span', 'no mono', pad(n + 1)), titre, roleEl,
         el('span', 'cat mono', catNom(d.cat)), el('span', 'an mono', d.an && !String(d.i).includes(d.an) ? d.an : ''));
-      function montrer(e) {
+      function montrer(e, suivi) {
+        const deja = flottant.classList.contains('on');
         flot.f = f;
-        preparerFilms(f, 150);
+        preparerFilms(f, suivi ? 500 : 150);
         $('img', flottant).src = affiche(f);
-        // the hovered film plays in the little window, from its own loop
-        vignetteV.classList.remove('vivant'); vignetteV.src = boucle(f); vignetteV.play().catch(function () {});
-        flot.x = flot.tx = e.clientX; flot.y = flot.ty = e.clientY;
+        // the hovered film plays in the little window, from its own loop (while the list scrolls: only once it rests on a name)
+        vignetteV.classList.remove('vivant'); vignetteV.pause();
+        clearTimeout(flot.t);
+        flot.t = setTimeout(function () { if (flot.f === f && flottant.classList.contains('on')) { vignetteV.src = boucle(f); vignetteV.play().catch(function () {}); } }, suivi ? 260 : 0);
+        flot.tx = e.clientX; flot.ty = e.clientY;
+        if (!(suivi && deja)) { flot.x = flot.tx; flot.y = flot.ty; }
         flottant.classList.add('on');
+        if (tactile) { $$('.rang.vu', liste).forEach(x => x.classList.toggle('vu', false)); r.classList.add('vu'); liste.classList.add('suivi'); }
       }
+      r._f = f; r._montrer = montrer;
       r.addEventListener('pointerenter', function (e) { if (!tactile) montrer(e); });
       r.addEventListener('pointerleave', () => { if (tactile) return; flottant.classList.remove('on'); vignetteV.pause(); vignetteV.classList.remove('vivant'); });
       r.addEventListener('click', function (e) {
@@ -1140,8 +1155,22 @@ void main(){
   }
   addEventListener('pointermove', function (e) { flot.tx = e.clientX; flot.ty = e.clientY; });
   // touch: a tap anywhere but on a name, or scrolling the list, puts the preview away
-  addEventListener('pointerdown', function (e) { if (tactile && flottant.classList.contains('on') && !e.target.closest('.rang')) { flottant.classList.remove('on'); vignetteV.pause(); } });
-  liste.addEventListener('scroll', function () { if (tactile && flottant.classList.contains('on')) { flottant.classList.remove('on'); vignetteV.pause(); } }, { passive: true });
+  addEventListener('pointerdown', function (e) { if (tactile && flottant.classList.contains('on') && !e.target.closest('.rang')) { flottant.classList.remove('on'); vignetteV.pause(); liste.classList.toggle('suivi', false); } });
+  // touch: there is no hover, so while the list scrolls the preview follows the name that sits at the reading line
+  let suiviR = 0;
+  liste.addEventListener('scroll', function () {
+    if (!tactile || suiviR) return;
+    suiviR = requestAnimationFrame(function () {
+      suiviR = 0;
+      if (vue() !== 'liste' || ouvert) return;
+      const b = liste.getBoundingClientRect(), mi = b.top + (Math.min(b.bottom, innerHeight) - b.top) * .42;
+      let best = null, d = 1e9, y = 0;
+      for (const r of liste.children) { const q = r.getBoundingClientRect(), c = q.top + q.height / 2; if (Math.abs(c - mi) < d) { d = Math.abs(c - mi); best = r; y = c; } }
+      if (!best || !best._montrer) return;
+      if (best._f !== flot.f || !flottant.classList.contains('on')) best._montrer({ clientX: innerWidth, clientY: y }, true);
+      flot.ty = y;
+    });
+  }, { passive: true });
   function flotter(dt) {
     if (!flottant.classList.contains('on')) return;
     const ax = flot.x, fw = flottant.offsetWidth, fh = flottant.offsetHeight;
@@ -1184,7 +1213,7 @@ void main(){
       loge.delete(deja.f); deja.f = f; loge.set(f, deja);
       deja.parti = false; deja.attend = true; deja.vu = false;
       deja.charge = (deja.charge || deja.j.ready()).catch(function () {}).then(function () { return deja.j.loadVideo(isNaN(+id) ? 'https://vimeo.com/' + id : +id); })
-        .catch(function () {}).then(function () { if (deja.f === f) deja.attend = false; });
+        .catch(function () {}).then(function () { if (deja.f === f) { deja.attend = false; return viser(deja); } });
       return deja;
     }
     const fr = el('iframe');
@@ -1194,7 +1223,7 @@ void main(){
     cadreV.appendChild(fr);
     const j = new window.Vimeo.Player(fr), e = { f, fr, j, pret: false, son: false };
     loge.set(f, e);
-    e.charge = j.ready().then(function () { e.pret = true; }).catch(function () {});
+    e.charge = j.ready().then(function () { e.pret = true; return viser(e); }).catch(function () {});
     j.on('playing', function () { if (j === joueur && !e.parti) { e.parti = true; j.getMuted().then(function (m) { if (j === joueur && m !== vmuet) poserSon(m, m); }).catch(function () {}); } });
     j.on('timeupdate', function (x) { if (j !== joueur || e.attend) return; vt = x.seconds; vd = x.duration; if (vt > .05 && !retenu) cadreV.classList.add('on'); });
     j.on('play', function () { if (j === joueur) vpause = false; });
@@ -1203,14 +1232,28 @@ void main(){
     return e;
   }
   const retirer = e => { loge.delete(e.f); tuer(e.j, e.fr); };
+  // the sharpest quality this screen can show is chosen while the film loads, so it starts in it instead of switching once it runs
+  function viser(e) {
+    const f = e.f;
+    e.qs = null;
+    return Promise.race([e.j.getQualities(), new Promise(function (ok) { setTimeout(ok, 700); })]).then(function (qs) {
+      if (!qs || e.f !== f) return;
+      const l = qs.map(q => q.id).filter(q => q !== 'auto').sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
+      if (!l.length) return;
+      l.push('auto');
+      const ecranP = Math.min(screen.width, screen.height) * (devicePixelRatio || 1) * .9;
+      const q = l.filter(x => parseInt(x, 10) >= ecranP).pop() || l[0];
+      return e.j.setQuality(q).then(function () { if (e.f === f) { e.qs = l; e.qv = q; } });
+    }).catch(function () {});
+  }
   const voisinDe = (f, s) => visibles[(visibles.indexOf(f) + s + visibles.length) % visibles.length];
   // once the eye rests on a film (strip, timeline, list), or while one plays: that film and its neighbours get their players
   function preparerFilms(f, delai) {
     clearTimeout(logeT);
     logeT = setTimeout(function () {
       if (!window.Vimeo || sobre || f < 0 || document.hidden || document.body.classList.contains('intro-on') || (ouvert && f !== courant)) return;
-      // the one film player is made once, ahead; after that every film goes through it
-      if (!loge.size && FILMS[f].vimeo) installer(f);
+      // the one film player is made ahead and loads the film the eye rests on (film swapped inside it), so a click starts it at once
+      if (!joueur && FILMS[f].vimeo) installer(f);
     }, delai);
   }
   function autoriser() {
@@ -1251,6 +1294,7 @@ void main(){
       // refused without a word: start it muted rather than leave it stopped
       setTimeout(function () { if (ici() && !e.parti && !vt && !vmuet) j.getPaused().then(p => p && muet()).catch(function () {}); }, 2000);
       // start at the sharpest quality this screen can show (4K on a big screen, 1080p on a phone: more would only be slower); the 화질 button then lets the viewer step down
+      if (e.qs) { qualites = e.qs.slice(); qualite = e.qv; $('#qualiteTxt').textContent = qualite === 'auto' ? 'Auto' : qualite; $('#qualite').classList.add('dispo'); return; }
       return j.getQualities().then(function (qs) {
         if (!ici()) return;
         qualites = qs.map(q => q.id).filter(q => q !== 'auto').sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
@@ -1445,7 +1489,7 @@ void main(){
     ], { duration: 1250, fill: 'both' });
     a.onfinish = function () { a.cancel(); };
     tOuvrir = [setTimeout(function () { if (ouvert && !fermant) film.classList.add('sombre'); }, 150),
-    setTimeout(function () { if (ouvert && !fermant && courant === f) { monter(f); retenu = true; } }, 220),
+    setTimeout(function () { if (ouvert && !fermant && courant === f) { monter(f); retenu = true; } }, 40),
     setTimeout(function () {
       if (!ouvert || fermant) return;
       film.classList.add('pret');

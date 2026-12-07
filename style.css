@@ -3402,3 +3402,17 @@ body:not(.temps) .axe { visibility: hidden; }
 .btn:not(.actif) .vol { opacity: 0; pointer-events: none; }
 #film .btn .vol { color: #fff; }
 @media (hover: none), (max-width: 699px) { .btn .vol { display: none; } }
+
+/* narrow screens: the Sound button lives on the main page too, a small square at the foot of the strip. With the sound on,
+   the film on the line plays itself (its player sits exactly over its extract and fills it the same way) */
+@media (max-width: 699px) and (min-height: 470px) {
+  body:not(.temps) #sonAccueil { display: flex; position: fixed; left: calc(16px + env(safe-area-inset-left)); bottom: calc(136px + env(safe-area-inset-bottom)); z-index: 4; }
+  body:not(.temps) #sonAccueil .mono, body:not(.temps) #sonAccueil .tour, body:not(.temps) #sonAccueil .vol { display: none; }
+  body:not(.temps) #fenetre { display: block; position: fixed; left: calc((100vw - var(--w)) / 2); top: var(--fy, 0); width: var(--w); height: var(--h); overflow: hidden; z-index: 2; pointer-events: none; transform: none !important; }
+  body:not(.temps) #fenetre > img, body:not(.temps) #fenetre > video, body:not(.temps) #fenetre > canvas { display: none; }
+  body:not(.temps) #fenetre iframe { inset: auto; left: 50%; top: 50%; width: max(100%, calc(var(--h) * var(--ratio, 1.7778))); height: max(100%, calc(var(--w) / var(--ratio, 1.7778))); transform: translate(-50%, -50%); }
+}
+/* touch screens, list: the name the preview shows stays black, the others step back (what hover does with a mouse) */
+@media (hover: none) { #liste.suivi .rang:not(.vu) { opacity: .28; } }
+/* over a picture the Sound square keeps a paper ground when off, so it reads on any film */
+@media (max-width: 699px) and (min-height: 470px) { body:not(.temps) #sonAccueil:not(.actif) .ico { background: var(--papier, #fff); } }
