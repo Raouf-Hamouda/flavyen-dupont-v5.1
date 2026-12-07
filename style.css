@@ -3393,3 +3393,12 @@ body:not(.temps) .axe { visibility: hidden; }
 #intro.nom-gate .verre i { opacity: 1; }
 #intro.nom-gate:not(.in) .verre { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #intro[class*="nom-"] .verre, #intro[class*="nom-"] .verre i { animation: none !important; opacity: 1; filter: none; } }
+
+/* the volume: five small squares after the word Sound, in the language of the site's squares. Quiet until the hand comes near */
+.btn .vol { display: inline-flex; align-items: center; gap: 3px; margin-left: 12px; padding: 9px 0; color: inherit; opacity: .38; transition: opacity .25s; cursor: pointer; }
+.btn .vol i { display: block; width: 8px; height: 8px; border: 1px solid currentColor; box-sizing: border-box; transition: background-color .15s; }
+.btn .vol i.p { background: currentColor; }
+.btn:hover .vol, .btn:focus-visible .vol { opacity: 1; }
+.btn:not(.actif) .vol { opacity: 0; pointer-events: none; }
+#film .btn .vol { color: #fff; }
+@media (hover: none), (max-width: 699px) { .btn .vol { display: none; } }

@@ -395,7 +395,7 @@
     e.fr.classList.add('courant');
     const suite = function () {
       if (vwF !== f) return;
-      e.p.setVolume(1).catch(function () {});
+      e.p.setVolume(niveau).catch(function () {});
       e.p.setPlaybackRate(1).catch(function () {});
       e.p.setCurrentTime(depart).catch(function () {});
       if (!e.libre) e.p.setMuted(true).catch(function () {});   // not freed yet: the picture plays, the next click brings the sound
@@ -413,7 +413,7 @@
       tuer(e.p, e.fr); pool.delete(f);
       const n = pret(f, true, depart);
       if (!n) return;
-      n.fr.classList.add('courant'); vw = n.p; n.p.setVolume(1).catch(function () {});
+      n.fr.classList.add('courant'); vw = n.p; n.p.setVolume(niveau).catch(function () {});
     }, 1600);
   }
   // called every frame with the film the window should be sounding (-1 for none)
@@ -434,6 +434,32 @@
   // Safari: its one player is made ready under the opening, so the click on Enter frees it
   setTimeout(function () { preparer(sousF >= 0 ? sousF : visibles[0]); }, 1200);
   sonB.addEventListener('click', () => reglerSon(!sonOn));
+  // the volume: five small squares beside each Sound button (main page and film). A click on a square, or the wheel over the
+  // button, sets the level; it is kept for the next visit and applies to whatever is sounding
+  let niveau = 1;
+  try { niveau = clamp(parseFloat(localStorage.getItem('fdVol')) || 1, .2, 1); } catch (x) {}
+  const vols = [];
+  const peindreVol = () => vols.forEach(s => [...s.children].forEach((c, i) => c.classList.toggle('p', i < Math.round(niveau * 5))));
+  function poserVol(v) {
+    niveau = clamp(Math.round(v * 5) / 5, .2, 1);
+    try { localStorage.setItem('fdVol', niveau); } catch (x) {}
+    peindreVol();
+    if (vw) vw.setVolume(niveau).catch(function () {});
+    if (joueur) joueur.setVolume(niveau).catch(function () {});
+  }
+  function voluer(b) {
+    const s = el('span', 'vol');
+    for (let i = 0; i < 5; i++) s.appendChild(el('i'));
+    b.appendChild(s);
+    vols.push(s);
+    s.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const r = s.getBoundingClientRect();
+      poserVol(Math.ceil(clamp((e.clientX - r.left) / r.width, .01, 1) * 5) / 5);
+    });
+    b.addEventListener('wheel', function (e) { if (!b.classList.contains('actif')) return; e.preventDefault(); e.stopPropagation(); poserVol(niveau + (e.deltaY < 0 ? .2 : -.2)); }, { passive: false });
+  }
+  voluer(sonB); voluer($('#son')); peindreVol();
 
   // zoom and track height have no buttons: cmd + wheel, pinch, + - 0 for the zoom; alt + wheel, shift + up / down, or the hidden handle under the tracks for the height
   const poignee = $('#poignee'), tire = { on: false, y: 0, h: 0 };
@@ -1219,6 +1245,7 @@ void main(){
     const muet = () => { if (!ici()) return; poserSon(true, true); return j.setMuted(true).then(() => j.play()).catch(function () {}); };
     (e.charge || j.ready()).then(function () {
       if (!ici()) return;
+      j.setVolume(niveau).catch(function () {});
       if (e.vu) { e.vu = false; j.setCurrentTime(0).catch(function () {}); }   // the same film opened again starts from its beginning
       (vmuet ? j.setMuted(true) : e.son ? Promise.resolve() : j.setMuted(false)).catch(function () {}).then(() => ici() && j.play()).catch(function (x) { if (x && x.name === 'NotAllowedError') return muet(); });
       // refused without a word: start it muted rather than leave it stopped
@@ -1548,7 +1575,7 @@ void main(){
     if (!joueur) return;
     poserSon(!vmuet);
     // unmuting inside the Vimeo frame: volume first, then the mute flag, then make sure the film is still playing
-    if (!vmuet) joueur.setVolume(1).catch(function () {});
+    if (!vmuet) joueur.setVolume(niveau).catch(function () {});
     joueur.setMuted(vmuet).catch(function () {}).then(function () { if (!vmuet && !vpause && ouvert) joueur.play().catch(function () {}); });
   }
   function aller(t) {
