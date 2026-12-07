@@ -291,6 +291,8 @@
       const calme = sonOn && vue() === 'bande' && !ouvert && !glisse.on && !enPassage
         && (vwVoulu === proche.f ? Math.abs(vs) < 140 : Math.abs(vs) < 30 && now - dernierGeste > 450);
       sonner(calme ? proche.f : -1);
+      const att = sonOn && vwVoulu >= 0 && !fenetre.classList.contains('son');
+      if (att !== sonAttente) sonB.classList.toggle('attente', sonAttente = att);
     }
     lire(proche);
   }
@@ -315,7 +317,7 @@
   // plays the film itself, from Vimeo, once the playhead rests on it: the film fades in over its preview, the
   // window takes the film's true shape, and the playhead reads the film's real timecode. Moving on cuts it.
   const sonB = $('#sonAccueil');
-  let sonOn = false, vw = null, vwF = -1, vwVoulu = -1, vwT = 0, vwS = 0, vwTemps = 0, vwSeek = 0, vwTaux = 1;
+  let sonOn = false, vw = null, vwF = -1, vwVoulu = -1, vwT = 0, vwS = 0, vwTemps = 0, vwSeek = 0, vwTaux = 1, vwDemande = 0, vwRecu = 0, sonAttente = false;
   // the Vimeo players are prepared ahead (paused, loaded) for the film under the playhead and its neighbours, so that
   // when the playhead rests the film starts at once instead of waiting for a player to load
   const pool = new Map();
@@ -343,7 +345,7 @@
     p.on('timeupdate', function (ev) {
       if (vwF !== e.f) return;
       const d = FILMS[e.f];
-      vwTemps = ev.seconds;
+      vwTemps = ev.seconds; vwRecu = performance.now();
       // the film is really playing: it takes the window over, in its own shape
       if (ev.seconds > .05 && !fenetre.classList.contains('son')) {
         fenetre.style.setProperty('--ratio', clamp(d.l / d.h || 16 / 9, .5, 2.4).toFixed(4));
@@ -442,6 +444,7 @@
   function sonner(f) {
     if (f === vwVoulu) return;
     vwVoulu = f;
+    vwDemande = performance.now();
     couperVimeo();
     if (f >= 0) vwT = setTimeout(() => lancerVimeo(f), 120);
   }
@@ -704,7 +707,11 @@ void main(){
     if (navette && !glisse.on && !ouvert) cible += navette * 60 * z * dt;
     // left alone the edit plays on by itself; with the sound on it moves at the speed of the film's own time, so the
     // playhead and the sound stay together and the next film comes when this one ends
-    else if (!arret && !glisse.on && !ouvert && !matchMedia('(prefers-reduced-motion: reduce)').matches && now - dernierGeste > (sonOn ? 500 : 2600) && vue() === 'bande') cible += (sonOn && sous && FILMS[sous.f].duree ? sous.w / FILMS[sous.f].duree : 40) * dt;
+    else if (!arret && !glisse.on && !ouvert && !matchMedia('(prefers-reduced-motion: reduce)').matches && now - dernierGeste > (sonOn ? 500 : 2600) && vue() === 'bande') {
+      // the film asked for has not started yet: the playhead waits for it (5 s at most), so they leave together
+      const attendu = sonOn && sous && vwVoulu === sous.f && !fenetre.classList.contains('son') && now - vwDemande < 5000;
+      if (!attendu) cible += (sonOn && sous && FILMS[sous.f].duree ? sous.w / FILMS[sous.f].duree : 40) * dt;
+    }
     const avant = pos;
     pos += (cible - pos) * damp(6, dt);
     if (Math.abs(cible - pos) < .02) pos = cible;
@@ -738,12 +745,24 @@ void main(){
     // the film stays while the hand moves and follows the playhead: a little faster when the edit slides, a seek
     // when it drifts; only a real throw or a drag cuts it
     sonner(sonOn && ici && !enPassage && !glisse.on && !navette && Math.abs(vs) < 900 ? sous.f : -1);
-    if (vw && vwF === sous.f && d.duree) {
-      const cible = sousFrac * d.duree, tnow = performance.now();
-      if (Math.abs(vwTemps - cible) > 1.5 && tnow - vwSeek > 400) { vwSeek = tnow; vwTemps = cible; vw.setCurrentTime(cible).catch(function () {}); }
+    if (vw && vwF === sous.f && d.duree && fenetre.classList.contains('son')) {
+      const voulu = sousFrac * d.duree, tnow = performance.now();
+      // where the film really is now (its time comes four times a second: the gap is counted on)
+      const reel = vwTemps + Math.min(.5, (tnow - vwRecu) / 1000) * vwTaux, ecartS = voulu - reel;
+      const main = glisse.on || navette || now - dernierGeste < 700;
+      if (main) {
+        // the hand moves the playhead: the film is brought to it
+        if (Math.abs(ecartS) > 1.5 && tnow - vwSeek > 400) { vwSeek = tnow; vwTemps = voulu; vwRecu = tnow; vw.setCurrentTime(voulu).catch(function () {}); }
+      } else if (voulu < d.duree - 1.5 && Math.abs(ecartS) < 30) {
+        // left alone: the playhead follows the film (a film that stalls a moment is never thrown forward, the sound never jumps)
+        cible -= ecartS / d.duree * sous.w * damp(3, dt);
+      }
       const taux = Math.abs(vs) < 40 ? 1 : +clamp(1 + Math.abs(vs) / 300, 1, 2).toFixed(2);
       if (taux !== vwTaux) { vwTaux = taux; vw.setPlaybackRate(taux).catch(function () {}); }
     }
+    // the Sound button shows that the film is on its way
+    const att = sonOn && vwVoulu >= 0 && !fenetre.classList.contains('son');
+    if (att !== sonAttente) sonB.classList.toggle('attente', sonAttente = att);
     const filme = fenetre.classList.contains('son');
     if (!ici || filme) { if (!vif.paused) vif.pause(); }
     else if (vif.duration) {
@@ -1252,8 +1271,8 @@ void main(){
       const id = FILMS[f].vimeo;
       loge.delete(deja.f); deja.f = f; loge.set(f, deja);
       deja.parti = false; deja.attend = true; deja.vu = false;
-      deja.charge = (deja.charge || deja.j.ready()).catch(function () {}).then(function () { return deja.j.loadVideo(isNaN(+id) ? 'https://vimeo.com/' + id : +id); })
-        .catch(function () {}).then(function () { if (deja.f === f) { deja.attend = false; return viser(deja); } });
+      deja.charge = (deja.charge || deja.j.ready()).catch(function () {}).then(function () { if (deja.f !== f) return; return deja.j.loadVideo(isNaN(+id) ? 'https://vimeo.com/' + id : +id); })
+        .catch(function () {}).then(function () { if (deja.f === f) { deja.attend = false; return viserQualite(deja); } });
       return deja;
     }
     const fr = el('iframe');
@@ -1263,7 +1282,7 @@ void main(){
     cadreV.appendChild(fr);
     const j = new window.Vimeo.Player(fr), e = { f, fr, j, pret: false, son: false };
     loge.set(f, e);
-    e.charge = j.ready().then(function () { e.pret = true; return viser(e); }).catch(function () {});
+    e.charge = j.ready().then(function () { e.pret = true; return viserQualite(e); }).catch(function () {});
     j.on('playing', function () { if (j === joueur && !e.parti) { e.parti = true; j.getMuted().then(function (m) { if (j === joueur && m !== vmuet) poserSon(m, m); }).catch(function () {}); } });
     j.on('timeupdate', function (x) { if (j !== joueur || e.attend) return; vt = x.seconds; vd = x.duration; if (vt > .05 && !retenu) cadreV.classList.add('on'); });
     j.on('play', function () { if (j === joueur) vpause = false; });
@@ -1273,7 +1292,7 @@ void main(){
   }
   const retirer = e => { loge.delete(e.f); tuer(e.j, e.fr); };
   // the sharpest quality this screen can show is chosen while the film loads, so it starts in it instead of switching once it runs
-  function viser(e) {
+  function viserQualite(e) {
     const f = e.f;
     e.qs = null;
     return Promise.race([e.j.getQualities(), new Promise(function (ok) { setTimeout(ok, 700); })]).then(function (qs) {
@@ -1330,9 +1349,11 @@ void main(){
       if (!ici()) return;
       j.setVolume(niveau).catch(function () {});
       if (e.vu) { e.vu = false; j.setCurrentTime(0).catch(function () {}); }   // the same film opened again starts from its beginning
-      (vmuet ? j.setMuted(true) : e.son ? Promise.resolve() : j.setMuted(false)).catch(function () {}).then(() => ici() && j.play()).catch(function (x) { if (x && x.name === 'NotAllowedError') return muet(); });
-      // refused without a word: start it muted rather than leave it stopped
-      setTimeout(function () { if (ici() && !e.parti && !vt && !vmuet) j.getPaused().then(p => p && muet()).catch(function () {}); }, 2000);
+      (vmuet ? j.setMuted(true) : e.son ? Promise.resolve() : j.setMuted(false)).catch(function () {}).then(() => ici() && j.play()).then(function () { e.joue = true; }).catch(function (x) { if (x && x.name === 'NotAllowedError') return muet(); });
+      // refused without a word: start it muted rather than leave it stopped. A film that is only slow to load is NOT a refusal:
+      // the net waits 6 s and leaves alone a film whose start was accepted
+      e.joue = false;
+      setTimeout(function () { if (ici() && !e.joue && !e.parti && !vt && !vmuet) j.getPaused().then(p => p && muet()).catch(function () {}); }, 6000);
       // start at the sharpest quality this screen can show (4K on a big screen, 1080p on a phone: more would only be slower); the 화질 button then lets the viewer step down
       if (e.qs) { qualites = e.qs.slice(); qualite = e.qv; $('#qualiteTxt').textContent = qualite === 'auto' ? 'Auto' : qualite; $('#qualite').classList.add('dispo'); return; }
       return j.getQualities().then(function (qs) {

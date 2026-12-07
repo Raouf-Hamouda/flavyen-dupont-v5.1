@@ -3453,3 +3453,8 @@ body:not(.temps) .axe { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .btn:active .k, .btn:active .ico, .vues button:active, .filtres button:active, #langues button:active { transform: none; }
 }
+
+/* the film is on its way: the speaker breathes until its sound is there */
+#sonAccueil.attente .ico { animation: sonAttend 1s ease-in-out infinite; }
+@keyframes sonAttend { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { #sonAccueil.attente .ico { animation: none; } }
