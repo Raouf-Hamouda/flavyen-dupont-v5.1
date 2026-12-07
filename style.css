@@ -3292,3 +3292,23 @@ body:not(.temps) .axe { visibility: hidden; }
 #film .noir { transition: opacity .55s; }
 #vimeo { transition: opacity .4s; }
 @media (prefers-reduced-motion: reduce) { #film .ui.haut, #film .ui.bas { transform: none; } }
+/* the name appears the same way (the shared stem is drawn down, then the name opens on both sides) but softly: the edge of the
+   opening is a feathered veil instead of a hard cut, and the move is slower and eased at both ends */
+@property --lg { syntax: '<percentage>'; inherits: false; initial-value: -12%; }
+@property --ld { syntax: '<percentage>'; inherits: false; initial-value: 112%; }
+@property --lh { syntax: '<percentage>'; inherits: false; initial-value: -12%; }
+@property --lb { syntax: '<percentage>'; inherits: false; initial-value: 112%; }
+@property --lf { syntax: '<percentage>'; inherits: false; initial-value: 10%; }
+@supports (mask-composite: intersect) {
+  #intro .verre { clip-path: none;
+    -webkit-mask-image: url(logo/empile.svg), linear-gradient(90deg, transparent calc(var(--lg) - var(--lf)), #000 var(--lg), #000 var(--ld), transparent calc(var(--ld) + var(--lf))), linear-gradient(180deg, transparent calc(var(--lh) - var(--lf)), #000 var(--lh), #000 var(--lb), transparent calc(var(--lb) + 5%));
+    mask-image: url(logo/empile.svg), linear-gradient(90deg, transparent calc(var(--lg) - var(--lf)), #000 var(--lg), #000 var(--ld), transparent calc(var(--ld) + var(--lf))), linear-gradient(180deg, transparent calc(var(--lh) - var(--lf)), #000 var(--lh), #000 var(--lb), transparent calc(var(--lb) + 5%));
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
+  #intro.in .verre { animation: logoDoux 2.5s .2s both; }
+  @keyframes logoDoux {
+    0% { --lg: 25.5%; --ld: 29.8%; --lh: 11.7%; --lb: 6.7%; --lf: 0%; animation-timing-function: cubic-bezier(.45,0,.4,1); }
+    34% { --lg: 25.5%; --ld: 29.8%; --lh: 11.7%; --lb: 89.8%; --lf: 0%; animation-timing-function: cubic-bezier(.6,0,.12,1); }
+    100% { --lg: -12%; --ld: 112%; --lh: -12%; --lb: 112%; --lf: 10%; }
+  }
+  @media (prefers-reduced-motion: reduce) { #intro.in .verre { animation: none; } }
+}
