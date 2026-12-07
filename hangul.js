@@ -1,6 +1,6 @@
 // The opening: under the hand, the film is rewritten in Korean. The picture breaks into letters of his name, 플라비앙 뒤퐁,
 // each in the colour of the film behind it, big where the film is bright and small where it is dark. They go as the hand moves on.
-// On a touch screen a patch of letters wanders by itself and follows the finger. Plain WebGL over the two intro videos;
+// On a touch screen a patch of letters wanders by itself under the name and follows the finger. Plain WebGL over the two intro videos;
 // without WebGL, or with reduced motion, the videos show as they are.
 (function () {
   'use strict';
@@ -80,7 +80,7 @@ void main(){
       const tenu = !tactile && ms - main < 4000 ? (i + N - 1) % N : -1;
       for (let k = 0; k < N; k++) if (k !== tenu) trace[k * 3 + 2] = Math.min(1, trace[k * 3 + 2] + dt / DUREE);
       const v = video(), W = cv.clientWidth, H = cv.clientHeight, s = ms / 1000;
-      if (tactile && ms - main > 900) poser(W * (.5 + .42 * Math.sin(s * .9)), H * (.5 + .34 * Math.sin(s * .57 + 1)));
+      if (tactile && ms - main > 900) poser(W * (.5 + .42 * Math.sin(s * .9)), H * (.75 + .07 * Math.sin(s * .57 + 1)))   /* under the name, clear of the faces */;
       if (!v || v.readyState < 2 || !v.videoWidth || !W) return;
       let repos = true; for (let k = 2; k < trace.length; k += 3) if (trace[k] < 1) repos = false;
       const neuf = v !== vu || v.currentTime !== vuT, d = Math.min(devicePixelRatio || 1, tactile ? 2 : 1.5), w = Math.round(W * d), h = Math.round(H * d);

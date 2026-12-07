@@ -3263,3 +3263,12 @@ body:not(.temps) .axe { visibility: hidden; }
 @media (orientation: landscape) and (max-height: 469px) and (max-width: 640px) { body[data-vue="liste"] .qui span:not(.salue) { display: none !important; } }
 @media (max-width: 379px) { #lu .mono { font-size: 2.45vw; letter-spacing: 0; } }
 @media (orientation: landscape) and (max-height: 469px) and (max-width: 640px) { #lu .mono { font-size: 8px; letter-spacing: 0; } }
+/* phones and Safari do not always draw the frosted glass: there the name is nearly solid, readable on any picture */
+@media (max-width: 699px), (hover: none) {
+  #intro .verre { background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.84)); }
+  #intro.clair .verre { background: linear-gradient(180deg, rgba(8,8,8,.86), rgba(8,8,8,.78)); }
+}
+@supports (font: -apple-system-body) {
+  #intro .verre { background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.84)); }
+  #intro.clair .verre { background: linear-gradient(180deg, rgba(8,8,8,.86), rgba(8,8,8,.78)); }
+}
