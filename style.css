@@ -3339,3 +3339,57 @@ body:not(.temps) .axe { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #intro .verre i, #intro.in .verre i { animation: none; opacity: 1; } }
 /* narrow screens: the films run edge to edge, so the ruler rides on the picture and takes the opposite tone of what is under it */
 @media (max-width: 699px) { #regle { filter: invert(1); mix-blend-mode: difference; } }
+
+/* ================= the name's entrance: four cinema trials, picked by the address (?nom=flash | focus | scope | gate) ================= */
+/* 1. FLASH: the name hits like flash frames in an edit, three hard cuts at three sizes, then it lands */
+#intro.in.nom-flash .verre { animation: nomFlashT 1.15s .35s both; }
+#intro.in.nom-flash .verre i { animation: nomFlashO 1.15s .35s both; filter: none; }
+@keyframes nomFlashT {
+  0% { transform: translate(-50%, -50%) scale(3.4) translate(17%, 9%); animation-timing-function: steps(1); }
+  22% { transform: translate(-50%, -50%) scale(2) translate(-13%, -7%); animation-timing-function: steps(1); }
+  44% { transform: translate(-50%, -50%) scale(1.32) translate(4%, 2%); animation-timing-function: steps(1); }
+  64% { transform: translate(-50%, -50%) scale(1.06); animation-timing-function: cubic-bezier(.16,1,.3,1); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes nomFlashO {
+  0% { opacity: 1; animation-timing-function: steps(1); } 9% { opacity: 0; animation-timing-function: steps(1); }
+  22% { opacity: 1; animation-timing-function: steps(1); } 31% { opacity: 0; animation-timing-function: steps(1); }
+  44% { opacity: 1; animation-timing-function: steps(1); } 53% { opacity: 0; animation-timing-function: steps(1); }
+  64%, 100% { opacity: 1; }
+}
+/* 2. FOCUS: a lens racks onto the name: far out of focus, it snaps sharp, breathes once and holds */
+#intro.in.nom-focus .verre { animation: nomFocusT 1.9s .3s both, nomFocusF 1.1s .3s cubic-bezier(.55,0,.15,1) backwards; }
+#intro.in.nom-focus .verre i { animation: nomFocusO .7s .3s ease-out both; filter: none; }
+@keyframes nomFocusT {
+  0% { transform: translate(-50%, -50%) scale(1.16); animation-timing-function: cubic-bezier(.55,0,.15,1); }
+  58% { transform: translate(-50%, -50%) scale(1.03); animation-timing-function: ease-out; }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes nomFocusF { 0% { filter: blur(56px); } 100% { filter: blur(0); } }
+@keyframes nomFocusO { 0% { opacity: 0; } 100% { opacity: 1; } }
+/* 3. SCOPE: the name arrives squeezed like an anamorphic frame and opens out to its true width */
+#intro.in.nom-scope .verre { animation: nomScopeT 1.5s .3s both; }
+#intro.in.nom-scope .verre i { animation: nomScopeO .5s .3s both; filter: none; }
+@keyframes nomScopeT {
+  0% { transform: translate(-50%, -50%) scale(.2, 1.12); animation-timing-function: cubic-bezier(.7,0,.1,1); }
+  70% { transform: translate(-50%, -50%) scale(1.025, .99); animation-timing-function: ease-in-out; }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes nomScopeO { 0% { opacity: 0; } 100% { opacity: 1; } }
+/* 4. GATE: the name runs through the projector gate like a frame that slips, twice, then locks in place with a last shiver */
+#intro.in.nom-gate .verre { animation: nomGateT 1.7s .3s both; }
+#intro.in.nom-gate .verre i { animation: none; opacity: 1; filter: none; }
+@keyframes nomGateT {
+  0% { transform: translate(-50%, 190%); animation-timing-function: linear; }
+  17% { transform: translate(-50%, -290%); animation-timing-function: steps(1); }
+  17.1% { transform: translate(-50%, 190%); animation-timing-function: linear; }
+  37% { transform: translate(-50%, -290%); animation-timing-function: steps(1); }
+  37.1% { transform: translate(-50%, 190%); animation-timing-function: cubic-bezier(.1,.8,.2,1); }
+  74% { transform: translate(-50%, -51.5%); animation-timing-function: ease-in-out; }
+  82% { transform: translate(-50%, -49.2%); animation-timing-function: ease-in-out; }
+  90% { transform: translate(-50%, -50.4%); animation-timing-function: ease-in-out; }
+  100% { transform: translate(-50%, -50%); }
+}
+#intro.nom-gate .verre i { opacity: 1; }
+#intro.nom-gate:not(.in) .verre { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #intro[class*="nom-"] .verre, #intro[class*="nom-"] .verre i { animation: none !important; opacity: 1; filter: none; } }

@@ -1,6 +1,8 @@
 // Intro: his name huge over silent extracts of his work. Sound = a heavy riser (WebAudio, only after a tap). Enter by button, swipe up or scroll.
 (() => {
   const el = document.getElementById('intro'); if (!el) return;
+  // trials for the name's entrance, picked by the address: ?nom=flash | focus | scope | gate (none = the letters one by one)
+  const essai = (new URLSearchParams(location.search).get('nom') || '').replace(/[^a-z]/g, ''); if (essai) el.classList.add('nom-' + essai);
   const DIR = innerWidth < 700 ? 'intro/s/' : 'intro/'; // phones decode 720p, wide screens 1080p
   // The opening shots, chosen by hand: they always play first, in this order. The rest follows in a different order every visit.
   const DEPART = ['copie-de-kcorp-campus-merch-2025_b', 'samyang-habanero-lime_b', 'kcorp-baseball-collection-2024_a', 'ds4-reveal', 'poppie_a', 'copie-de-poppie-short-film_b'];

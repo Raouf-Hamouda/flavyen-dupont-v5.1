@@ -313,6 +313,9 @@
   // Safari only lets a player sound once a click has reached it: there ONE player is made ready ahead, the click on
   // Sound frees it, and every film then goes through that same player, so the sound never drops
   const pomme = /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+  // ONE player on every browser: Vimeo runs a security check on each new player (seconds, sometimes a refusal), so films are
+  // swapped inside the same player (loadVideo) instead of making a new one for each film
+  const unSeul = true;
   // destroy() unregisters the player's listeners and removes its iframe
   const tuer = (p, fr) => { try { p.destroy().catch(function () {}); } catch (x) { fr.remove(); } };
   function pret(f, direct, depart) {
@@ -340,14 +343,14 @@
     });
     pool.set(f, e);
     for (const [k, o] of pool) {
-      if (pool.size <= 3 || pomme) break;
+      if (pool.size <= 3 || unSeul) break;
       if (k !== vwF && k !== f) { tuer(o.p, o.fr); pool.delete(k); }
     }
     return e;
   }
   function preparer(f) {
     if (f < 0 || ouvert) return;
-    if (pomme) { if (!pool.size && !sobre) pret(f); return; }
+    if (unSeul) { if (!pool.size && !sobre && (pomme || sonOn)) pret(f); return; }
     // prepared only once the Sound is on (no idle Vimeo traffic); the first click then lands on ready players
     if (!sonOn || document.body.classList.contains('intro-on')) return;
     // the film under the playhead and the next one on the edit
@@ -379,7 +382,7 @@
     const d = FILMS[f];
     if (!sonOn || !d.vimeo || !window.Vimeo) return;
     clearTimeout(vwS);
-    const e = pomme && pool.size ? pool.values().next().value : pret(f);
+    const e = unSeul && pool.size ? pool.values().next().value : pret(f);
     if (!e) return;
     const autre = e.f !== f;
     if (autre) { pool.delete(e.f); e.f = f; pool.set(f, e); }
@@ -403,7 +406,7 @@
       autre ? e.p.loadVideo(isNaN(+d.vimeo) ? 'https://vimeo.com/' + d.vimeo : +d.vimeo).then(suite).catch(function () {}) : suite();
     };
     e.pret ? go() : e.p.ready().then(go).catch(function () {});
-    if (pomme) return;
+    if (unSeul) return;
     // safety net: if the prepared player has not started the film soon, load a fresh one that starts by itself (the way it always worked)
     vwS = setTimeout(function () {
       if (vwF !== f || pool.get(f) !== e || fenetre.classList.contains('son') || !sonOn) return;
@@ -429,7 +432,7 @@
   function etiquetteSon() { $('.mono', sonB).textContent = sonOn ? T('Son', 'Sound', '소리') : T('Son coupé', 'Sound off', '소리 끔'); }
   reglerSon(matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 700 && innerHeight >= 470 && !sobre && !leger);
   // Safari: its one player is made ready under the opening, so the click on Enter frees it
-  if (pomme) setTimeout(function () { preparer(sousF >= 0 ? sousF : visibles[0]); }, 1200);
+  setTimeout(function () { preparer(sousF >= 0 ? sousF : visibles[0]); }, 1200);
   sonB.addEventListener('click', () => reglerSon(!sonOn));
 
   // zoom and track height have no buttons: cmd + wheel, pinch, + - 0 for the zoom; alt + wheel, shift + up / down, or the hidden handle under the tracks for the height
@@ -1148,6 +1151,16 @@ void main(){
   const devoiler = function () { retenu = false; if (joueur && vt > .05) cadreV.classList.add('on'); };
   function installer(f) {
     if (loge.has(f)) return loge.get(f);
+    // the player already exists: the film is swapped inside it (no new player, no new security check by Vimeo)
+    const deja = loge.values().next().value;
+    if (deja) {
+      const id = FILMS[f].vimeo;
+      loge.delete(deja.f); deja.f = f; loge.set(f, deja);
+      deja.parti = false; deja.attend = true; deja.vu = false;
+      deja.charge = (deja.charge || deja.j.ready()).catch(function () {}).then(function () { return deja.j.loadVideo(isNaN(+id) ? 'https://vimeo.com/' + id : +id); })
+        .catch(function () {}).then(function () { if (deja.f === f) deja.attend = false; });
+      return deja;
+    }
     const fr = el('iframe');
     fr.src = `https://player.vimeo.com/video/${FILMS[f].vimeo}?autoplay=0&muted=1&controls=0&title=0&byline=0&portrait=0&dnt=1&playsinline=1`;
     fr.allow = 'autoplay; fullscreen; picture-in-picture';
@@ -1155,9 +1168,9 @@ void main(){
     cadreV.appendChild(fr);
     const j = new window.Vimeo.Player(fr), e = { f, fr, j, pret: false, son: false };
     loge.set(f, e);
-    j.ready().then(function () { e.pret = true; }).catch(function () {});
+    e.charge = j.ready().then(function () { e.pret = true; }).catch(function () {});
     j.on('playing', function () { if (j === joueur && !e.parti) { e.parti = true; j.getMuted().then(function (m) { if (j === joueur && m !== vmuet) poserSon(m, m); }).catch(function () {}); } });
-    j.on('timeupdate', function (x) { if (j !== joueur) return; vt = x.seconds; vd = x.duration; if (vt > .05 && !retenu) cadreV.classList.add('on'); });
+    j.on('timeupdate', function (x) { if (j !== joueur || e.attend) return; vt = x.seconds; vd = x.duration; if (vt > .05 && !retenu) cadreV.classList.add('on'); });
     j.on('play', function () { if (j === joueur) vpause = false; });
     j.on('pause', function () { if (j === joueur) vpause = true; });
     j.on('ended', function () { if (j === joueur) voisin(1); });
@@ -1170,9 +1183,8 @@ void main(){
     clearTimeout(logeT);
     logeT = setTimeout(function () {
       if (!window.Vimeo || sobre || f < 0 || document.hidden || document.body.classList.contains('intro-on') || (ouvert && f !== courant)) return;
-      const voulus = [f, pomme || ouvert ? voisinDe(f, 1) : null].filter(k => k != null && FILMS[k].vimeo);
-      for (const e of [...loge.values()]) if (!voulus.includes(e.f) && e.j !== joueur) retirer(e);
-      voulus.forEach(installer);
+      // the one film player is made once, ahead; after that every film goes through it
+      if (!loge.size && FILMS[f].vimeo) installer(f);
     }, delai);
   }
   function autoriser() {
@@ -1201,12 +1213,13 @@ void main(){
   if (pv) pv.addEventListener('load', () => dispatchEvent(new Event('vimeo-ready')));
   function jouer(e) {
     film.classList.remove('sansapi');
-    const j = joueur = e.j;
+    const j = joueur = e.j, f0 = e.f;
     e.fr.classList.add('courant');
-    const ici = () => j === joueur && ouvert;
+    const ici = () => j === joueur && ouvert && e.f === f0;
     const muet = () => { if (!ici()) return; poserSon(true, true); return j.setMuted(true).then(() => j.play()).catch(function () {}); };
-    j.ready().then(function () {
+    (e.charge || j.ready()).then(function () {
       if (!ici()) return;
+      if (e.vu) { e.vu = false; j.setCurrentTime(0).catch(function () {}); }   // the same film opened again starts from its beginning
       (vmuet ? j.setMuted(true) : e.son ? Promise.resolve() : j.setMuted(false)).catch(function () {}).then(() => ici() && j.play()).catch(function (x) { if (x && x.name === 'NotAllowedError') return muet(); });
       // refused without a word: start it muted rather than leave it stopped
       setTimeout(function () { if (ici() && !e.parti && !vt && !vmuet) j.getPaused().then(p => p && muet()).catch(function () {}); }, 2000);
@@ -1275,7 +1288,8 @@ void main(){
     retenu = false;
     const enCours = [...loge.values()].find(e => e.j === joueur);
     joueur = null;
-    if (enCours) retirer(enCours);
+    // the player is kept, stopped and out of sight: the next film is swapped inside it
+    if (enCours) { enCours.vu = true; enCours.fr.classList.remove('courant'); enCours.j.pause().catch(function () {}); }
     $$('iframe.courant', cadreV).forEach(fr => fr.remove());
     vt = vd = 0; vpause = false;
     qualites = []; qualite = 'auto';
@@ -1497,6 +1511,7 @@ void main(){
     fa.style.transition = 'none';
     fa.classList.remove('on');
     charger(suivant, true);
+    if (window.Vimeo && FILMS[suivant].vimeo) installer(suivant);
     const im = new Image();
     im.src = nette(suivant);
     const partir = function () {
