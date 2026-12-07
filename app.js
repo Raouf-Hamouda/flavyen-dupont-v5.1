@@ -983,11 +983,11 @@ void main(){
         // outside the strip is a line that comes from beyond the screen
         const y0 = hautB + p, y1 = y0 + S, a = clamp(y0, hautB, hautB + L), b = clamp(y1, hautB, hautB + L);
         if (b - a < 1) {
-          const y = y1 <= hautB + 1 ? -30 : innerHeight + 30, ligne = { x: 16, y, w: W, h: 1 };
+          const y = y1 <= hautB + 1 ? -30 : innerHeight + 30, ligne = { x: X0, y, w: W, h: 1 };
           return { actif, h: S, coupe: 0, o0: 0, gris: false, photo: true, image: affiche(f), S: ligne, F: ligne };
         }
         return { actif, h: S, coupe: y1 - b, o0: actif ? 1 : .35, gris: !!d.nb, photo: true, image: affiche(f),
-          S: { x: 16, y: a, w: W, h: b - a }, F: { x: 16, y: b - 1, w: W, h: 1 } };
+          S: { x: X0, y: a, w: W, h: b - a }, F: { x: X0, y: b - 1, w: W, h: 1 } };
       }
       const x = clamp(p, -it.w - 80, innerWidth + 80), y = hautB + it.el.offsetTop, h = hp - 30;
       return { actif, h, coupe: 0, ecran: p + it.w > 40 && p < innerWidth - 40, o0: actif ? 1 : .38, gris: !actif || !!d.nb, photo: false, image: `affiches/${d.slug}-pellicule.jpg`,
@@ -1005,8 +1005,16 @@ void main(){
     let loin = 0;
     for (const o of vues) loin = Math.max(loin, Math.abs(o.n - centre));
     const PAS_T = 22, VOL = 950;
+    let vole = false, volY0 = 0, volY1 = 0;   // phone: the big title travels to its row, from volY0 to volY1
     const DUREE_P = (versListe ? 140 : 0) + loin * PAS_T + VOL + 160;
 
+    const sillage = function (o, rang) {
+      if (!vole || o.n <= nCourant) return 230 + rang * 46;
+      const f = clamp((volY0 - o.y) / Math.max(1, volY0 - volY1), 0, 1);
+      return 140 + VOL * (f < .5 ? Math.cbrt(f / 4) : 1 - Math.cbrt(2 * (1 - f)) / 2) + 50;
+    };
+    // the row of the current film goes first, so that the others know the path of its travelling title
+    vues.sort((a, b) => (b.n === nCourant) - (a.n === nCourant));
     for (const o of vues) {
       const c = source(visibles[o.n]);
       if (!c) continue;
@@ -1016,6 +1024,19 @@ void main(){
       // out of sight (and, on a phone, every film: the pictures carry no name) keeps its title in its row, where
       // it only rises or leaves: titles flying in from beyond the screen pile up on the way.
       let nom = null, grand = null;
+      if (vertical && c.actif && !vole) {
+        const gros = $('#titres .t:not(.cache) .tl'), tg = gros && gros.firstElementChild, td = gros && gros.lastElementChild;
+        const pg = titre.firstElementChild, pd = titre.lastElementChild;
+        if (tg && pg && titre.offsetHeight < 36) {
+          const a = tg.getBoundingClientRect(), z = td.getBoundingClientRect(), t = titre.getBoundingClientRect(), g = pg.getBoundingClientRect(), d = pd.getBoundingClientRect();
+          const dy = new DOMMatrixReadOnly(getComputedStyle(titres).transform).m42 || 0, aTop = a.top - dy;
+          const k = (z.right - a.left) / Math.max(1, d.right - g.left);
+          if (k > .5 && k < 4) {
+            c.ecran = vole = true; volY0 = aTop; volY1 = t.top;
+            c.petit = { transform: `translate(${(a.left - (g.left - t.left) * k).toFixed(1)}px,${(aTop - (g.top - t.top) * k).toFixed(1)}px) scale(${k.toFixed(4)})`, color: ENCRE, opacity: 1 };
+          }
+        }
+      }
       if (c.ecran) {
         nom = passage.appendChild(el('div', 'rang vol'));
         nom.appendChild(titre.cloneNode(true)).style.width = titre.offsetWidth + 'px';
@@ -1039,7 +1060,7 @@ void main(){
           Object.assign(boiteP(R), { backgroundColor: FIN }),
         ], { duration: VOL + 60, delay: t0 - 140 });
         anime(im, [{ opacity: c.o0 }, { opacity: c.o0, offset: .24 }, { opacity: 0, offset: .36 }, { opacity: 0 }], { duration: VOL + 60, delay: t0 - 140 });
-        for (const e of autres) anime(e, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: t0 + VOL - 420, easing: SORTIE });
+        for (const e of autres) anime(e, [{ opacity: 0, transform: vertical ? 'translateY(14px)' : 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: vertical ? 620 : 520, delay: vertical ? sillage(o, rang) : t0 + VOL - 420, easing: SORTIE });
       } else {
         const t0 = rang * PAS_T;
         if (nom) anime(nom, [grand, c.petit], { duration: VOL, delay: t0, easing: DOUX });
@@ -1050,7 +1071,7 @@ void main(){
           Object.assign(boiteP(c.S), { backgroundColor: FOND }),
         ], { duration: VOL + 60, delay: t0 });
         anime(im, [{ opacity: 0 }, { opacity: 0, offset: .64 }, { opacity: c.o0, offset: .74 }, { opacity: c.o0 }], { duration: VOL + 60, delay: t0 });
-        for (const e of autres) anime(e, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 160 });
+        for (const e of autres) anime(e, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], vertical ? { duration: vole && o.n > nCourant ? 140 : 240, delay: vole && o.n > nCourant ? 0 : (loin - rang) * 26, easing: DOUX } : { duration: 160 });
       }
     }
     // the last rule of the list has no film of its own
@@ -1074,14 +1095,16 @@ void main(){
       anime(liste, [{ opacity: 1 }, { opacity: 1 }], { duration: DUREE_P });
       for (const e of [...noms, ...meubles]) anime(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 });
       // the big title of the phone strip sinks away
-      anime(titres, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(26px)' }], { duration: 420, easing: DOUX });
+      if (vole) anime(titres, [{ opacity: 0 }, { opacity: 0 }], { duration: DUREE_P });
+      else anime(titres, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(26px)' }], { duration: 420, easing: DOUX });
       // the window closes into a line, as the clips do
       anime(fenetre, [{ transform: OUVERT }, { transform: FERME }], { duration: 560, easing: DOUX });
     } else {
       anime(bandeEl, [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'none' }], { duration: DUREE_P });
       for (const e of noms) anime(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: DUREE_P - 520 });
       for (const e of meubles) anime(e, [{ opacity: 0, transform: 'none' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: DUREE_P - 520 });
-      anime(titres, [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: DUREE_P - 700, easing: SORTIE });
+      if (vole) anime(titres, [{ opacity: 0 }, { opacity: 0 }], { duration: DUREE_P });   // the travelling copy lands exactly on it; the real one takes over when the passage ends
+      else anime(titres, [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: DUREE_P - 700, easing: SORTIE });
       anime(fenetre, [{ opacity: 1, transform: FERME }, { opacity: 1, transform: OUVERT }], { duration: 700, delay: Math.max(0, DUREE_P - 860), easing: SORTIE });
     }
     // the whole passage plays 1.7x faster: same choreography, same order, about 40% less time
@@ -1298,7 +1321,7 @@ void main(){
       return j.getQualities().then(function (qs) {
         if (!ici()) return;
         qualites = qs.map(q => q.id).filter(q => q !== 'auto').sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
-        if (!qualites.length) return;
+        if (!qualites.length) { $('#qualite').classList.remove('dispo'); return; }
         qualites.push('auto');
         const ecranP = Math.min(screen.width, screen.height) * (devicePixelRatio || 1) * .9;
         return regler(qualites.filter(q => parseInt(q, 10) >= ecranP).pop() || qualites[0]);
@@ -1364,7 +1387,6 @@ void main(){
     $$('iframe.courant', cadreV).forEach(fr => fr.remove());
     vt = vd = 0; vpause = false;
     qualites = []; qualite = 'auto';
-    $('#qualite').classList.remove('dispo');
     poserSon(muetForce ? false : vmuet);
   }
 

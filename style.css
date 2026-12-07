@@ -3416,3 +3416,12 @@ body:not(.temps) .axe { visibility: hidden; }
 @media (hover: none) { #liste.suivi .rang:not(.vu) { opacity: .28; } }
 /* over a picture the Sound square keeps a paper ground when off, so it reads on any film */
 @media (max-width: 699px) and (min-height: 470px) { body:not(.temps) #sonAccueil:not(.actif) .ico { background: var(--papier, #fff); } }
+
+/* narrow screens: the Sound button sits on the foot line, at the left of the rights, like on the wide screens (not on the picture) */
+@media (max-width: 699px) and (min-height: 470px) {
+  body:not(.temps) #sonAccueil { left: calc(16px + env(safe-area-inset-left)); bottom: calc(5px + env(safe-area-inset-bottom)); height: 18px; align-items: center; color: var(--gris); }
+  body:not(.temps) #sonAccueil.actif { color: var(--encre); }
+  body:not(.temps) #sonAccueil .ico { width: 18px; height: 18px; margin-right: 7px; }
+  body:not(.temps) #sonAccueil .ico svg { width: 11px; height: 11px; }
+  body:not(.temps) #sonAccueil .mono { display: inline; font-size: 10px; letter-spacing: .05em; line-height: 18px; color: inherit; text-transform: uppercase; }
+}
