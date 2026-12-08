@@ -3470,3 +3470,18 @@ body:not(.temps) .axe { visibility: hidden; }
   }
 }
 @keyframes teteMonte { to { transform: translateY(-600px); } }
+
+/* ---------- 8 Dec: nothing rides over the header at medium widths.
+   The window either stands beside the header (then it keeps clear of the name and the menu), or below it (then it may be wide):
+   the bigger of the two is taken. Before, a wide window could sit up beside the header and cover the clocks. */
+body.temps #fenetre {
+  --hA: min(var(--fh), calc((100vw - 520px) / var(--ratio)));
+  --hB: min(calc(var(--fh) - 48px), calc(min(100vw - 40px, 800px) / var(--ratio)));
+  --wh: max(var(--hA), var(--hB));
+  top: max(calc(var(--pied) - 44px - var(--wh) - max(0px, var(--fh) - var(--wh)) / 2), min(132px, calc((var(--hB) - var(--hA)) * 9999)));
+}
+/* the list filters, centred, ran into the name block between 700 and 900 px: there they sit on the right, under the menu */
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 470px) {
+  .filtres { left: auto; right: calc(20px + env(safe-area-inset-right)); top: 80px; transform: none; }
+  #cats { gap: 20px; }
+}
