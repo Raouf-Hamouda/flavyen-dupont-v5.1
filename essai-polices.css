@@ -1,0 +1,182 @@
+/* Font trial, 20 Dec 2026. Read only when the address carries ?police=hahmlet | wanted | mona
+   (the script at the top of index.html). Without it the site stays exactly as it is.
+   One family for everything (name, titles, text, labels, Korean), no italic accent face,
+   no small spaced capitals, no thin separator lines. */
+
+@font-face { font-family: "FD Hahmlet"; src: url(polices/essai/hahmlet.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "FD Wanted"; src: url(polices/essai/wanted-sans.woff2) format("woff2"); font-weight: 400 1000; font-display: swap; }
+@font-face { font-family: "FD Mona"; src: url(polices/essai/mona-sans.woff2) format("woff2"); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
+
+/* ---------- the three options */
+html[data-police="hahmlet"] {
+  --f: "FD Hahmlet", Georgia, "Apple SD Gothic Neo", serif;
+  --fk: "FD Hahmlet", "Apple SD Gothic Neo", serif;
+  --fw-texte: 400;      /* running text */
+  --fw-titre: 640;      /* client name in a title */
+  --fw-second: 400;     /* film name next to it */
+  --fw-label: 400;
+  --trk-titre: -.025em;
+  --trk-grand: -.035em;
+  --label: 12.5px;
+  --st-titre: 100%;
+  --st-label: 100%;
+}
+html[data-police="wanted"] {
+  --f: "FD Wanted", "Helvetica Neue", Arial, "Apple SD Gothic Neo", sans-serif;
+  --fk: "FD Wanted", "Apple SD Gothic Neo", sans-serif;
+  --fw-texte: 400;
+  --fw-titre: 720;
+  --fw-second: 400;
+  --fw-label: 450;
+  --trk-titre: -.035em;
+  --trk-grand: -.045em;
+  --label: 12px;
+  --st-titre: 100%;
+  --st-label: 100%;
+}
+html[data-police="mona"] {
+  --f: "FD Mona", "Helvetica Neue", Arial, sans-serif;
+  --fk: "FD Wanted", "Apple SD Gothic Neo", sans-serif;
+  --fw-texte: 400;
+  --fw-titre: 720;
+  --fw-second: 380;
+  --fw-label: 430;
+  --trk-titre: -.02em;
+  --trk-grand: -.03em;
+  --label: 12.5px;
+  --st-titre: 112.5%;   /* titles open wide, like the logo */
+  --st-label: 85%;      /* labels and credits narrow, like a poster's credit block */
+}
+
+/* every role of the old trio now points at the one family */
+html[data-police] {
+  --sans: var(--f);
+  --serif: var(--f);
+  --mono: var(--f);
+  --ko: var(--fk);
+}
+html[data-police] body { font-weight: var(--fw-texte); letter-spacing: 0; }
+html[data-police] * { font-synthesis: none; }
+
+/* ---------- titles: client in the strong weight, film in the regular weight, same size, same face */
+html[data-police] .t .g,
+html[data-police] .grand .g { letter-spacing: var(--trk-grand); font-weight: var(--fw-titre); font-stretch: var(--st-titre); }
+html[data-police] .t .i,
+html[data-police] .grand .i,
+html[data-police] .tour i:not(.ko) {
+  font-style: normal; font-weight: var(--fw-second); font-size: 11.4vw; letter-spacing: var(--trk-grand); font-stretch: var(--st-titre);
+}
+html[data-police] .rang .g { font-weight: var(--fw-titre); letter-spacing: var(--trk-titre); font-stretch: var(--st-titre); }
+html[data-police] .rang .i { font-style: normal; font-weight: var(--fw-second); font-size: 24px; letter-spacing: var(--trk-titre); font-stretch: var(--st-titre); }
+html[data-police] #film .ligne .g { font-weight: var(--fw-titre); letter-spacing: var(--trk-titre); font-stretch: var(--st-titre); }
+html[data-police] #film .ligne .i { font-style: normal; font-weight: var(--fw-second); font-size: 17px; letter-spacing: var(--trk-titre); font-stretch: var(--st-titre); }
+html[data-police] .fiche h2 { font-weight: var(--fw-titre); letter-spacing: var(--trk-titre); font-stretch: var(--st-titre); }
+html[data-police] .fiche h3 { font-style: normal; font-weight: var(--fw-second); font-size: 46px; letter-spacing: var(--trk-titre); font-stretch: var(--st-titre); }
+html[data-police] .gtitre h2 { font-weight: var(--fw-titre); letter-spacing: var(--trk-grand); font-stretch: var(--st-titre); }
+html[data-police] .gtitre h3 { font-style: normal; font-weight: var(--fw-second); font-size: clamp(42px, 6vw, 96px); letter-spacing: var(--trk-grand); font-stretch: var(--st-titre); }
+html[data-police] #tTitre .tu.g { font-weight: var(--fw-titre); font-stretch: var(--st-titre); }
+html[data-police] #tTitre .tu.i { font-style: normal; font-weight: var(--fw-second); font-size: max(10px, calc(var(--ct) * .44)); font-stretch: var(--st-titre); }
+html[data-police] .etiq b { font-weight: var(--fw-titre); letter-spacing: -.01em; }
+html[data-police] .etiq i { font-style: normal; font-weight: var(--fw-second); font-size: 13px; }
+html[data-police] #intro h1 .b,
+html[data-police] #introQ p { font-style: normal; font-weight: var(--fw-second); }
+html[data-police] .chapeau { font-weight: var(--fw-texte); letter-spacing: -.02em; }
+html[data-police] .lien .v { letter-spacing: -.02em; }
+
+/* ---------- labels: plain words in the same face, no capitals, no spacing, steady figures */
+html[data-police] .mono,
+html[data-police] .rang .x,
+html[data-police] .t .x,
+html[data-police] #film .ligne .x,
+html[data-police] .compteur,
+html[data-police] .credit,
+html[data-police] .credit-in,
+html[data-police] .droits,
+html[data-police] .langues button,
+html[data-police] #intro .role,
+html[data-police] .indice,
+html[data-police] #indiceBande,
+html[data-police] .outils button,
+html[data-police] .outils .aide {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: var(--fw-label);
+  font-stretch: var(--st-label);
+  font-variant-numeric: tabular-nums;
+}
+html[data-police] .mono { font-size: var(--label) !important; line-height: 1.2; }
+html[data-police] .rang .x { font-size: var(--label); }
+html[data-police] #cats button { text-transform: none !important; letter-spacing: 0 !important; font-family: var(--f) !important; }
+html[data-police] #heures,
+html[data-police] #luTc,
+html[data-police] #luNo,
+html[data-police] .compteur { font-variant-numeric: tabular-nums; }
+
+/* ---------- no thin separator lines: rows are told apart by their spacing */
+html[data-police] .rang,
+html[data-police] .rang:last-child { border-top-color: transparent; border-bottom-color: transparent; }
+html[data-police] .rang { padding: 8px 0 9px; }
+html[data-police] .fiche dl,
+html[data-police] .fiche dl div,
+html[data-police] .listes dt,
+html[data-police] .adresses,
+html[data-police] .lien { border-color: transparent; }
+html[data-police] .listes dt { padding-bottom: 4px; }
+html[data-police] #contact .clients .mono { border-color: transparent; }
+html[data-police] #intro .filet { visibility: hidden; }
+html[data-police] #generique::before { display: none; }
+/* the credits title stays at normal width in the wide option, so long names keep to two lines */
+html[data-police="mona"] .fiche h2,
+html[data-police="mona"] .fiche h3,
+html[data-police="mona"] .gtitre h2,
+html[data-police="mona"] .gtitre h3 { font-stretch: 100%; }
+
+/* ---------- sizes per screen width (kept last so they win over the rules above) */
+@media (min-width: 700px) {
+  html[data-police] .grand .i,
+  html[data-police] .tour i:not(.ko) { font-size: calc(var(--pg) * 11.4); }
+}
+@media (max-width: 699px) {
+  html[data-police] .t .i,
+  html[data-police] .grand .i,
+  html[data-police] .tour i:not(.ko) { font-size: 15vw; }
+  html[data-police] .rang .i { font-size: 18px; }
+  html[data-police="hahmlet"] #contact .lien .v { font-size: min(17px, 4.1vw); letter-spacing: -.03em; }
+}
+@media (max-width: 380px) {
+  html[data-police] .rang .i { font-size: 15px; }
+}
+
+/* ---------- credits title: sized on its own column, so only the three long titles take two lines, at their natural place.
+   The number is how many times the widest short title ("Campus Merch 2025") fits, measured per font. */
+html[data-police="hahmlet"] { --fit-gen: 10cqi; --credit-vw: 2.9vw; }
+html[data-police="wanted"] { --fit-gen: 11.1cqi; --credit-vw: 3.1vw; }
+html[data-police="mona"] { --fit-gen: 10.5cqi; --credit-vw: 3.8vw; }
+html[data-police] .gtitre .gd { container-type: inline-size; }
+html[data-police] .gtitre h2,
+html[data-police] .gtitre h3 { font-size: min(clamp(42px, 6vw, 96px), var(--fit-gen)); }
+
+/* ---------- phone: the foot line stays on one line inside the screen (the current site shrinks it the same way),
+   and the two white bars lose their thin top line: the page fades out under them instead */
+@media (max-width: 899px) {
+  html[data-police] .credit.mono { font-size: min(var(--label), var(--credit-vw)) !important; }
+  html[data-police] body[data-vue="contact"] .credit,
+  html[data-police] #indiceContact { border-top-color: transparent !important; }
+  /* the fade sits on the top bar only: on the hint while it shows, on the foot line once the hint has gone */
+  html[data-police] #indiceContact { box-shadow: 0 -14px 14px -2px var(--papier); }
+  html[data-police] body[data-vue="contact"]:not(:has(#indiceContact.visible)) .credit { box-shadow: 0 -14px 14px -2px var(--papier); }
+}
+
+/* ---------- phone header, third line: the clocks take the size of the greeting beside them, so the two never meet */
+@media (max-width: 699px) {
+  html[data-police] #heures.mono { font-size: clamp(8px, 2.9vw, var(--label)) !important; }
+}
+
+/* ---------- phone held sideways: the number, time code and category beside the strip keep clear of the pictures
+   (the current site sets them at 10px there, 8px on the smallest) */
+@media (orientation: landscape) and (max-height: 469px) {
+  html[data-police] #lu .mono { font-size: min(var(--label), 11.5px) !important; }
+}
+@media (orientation: landscape) and (max-height: 469px) and (max-width: 640px) {
+  html[data-police] #lu .mono { font-size: min(var(--label), 10px) !important; }
+}

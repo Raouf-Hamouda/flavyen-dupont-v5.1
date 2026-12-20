@@ -831,6 +831,11 @@ void main(){
       for (const e of [g, i]) {
         if (e.offsetWidth > dedans) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * dedans / e.offsetWidth + 'px';
       }
+      // one typeface (font trial): the film name is never set larger than the client name above it
+      if (document.documentElement.dataset.police) {
+        const fg = parseFloat(getComputedStyle(g).fontSize);
+        if (parseFloat(getComputedStyle(i).fontSize) > fg) i.style.fontSize = fg + 'px';
+      }
       return;
     }
     const place = dedans - ecart - (x ? x.offsetWidth + ecart : 0);
@@ -1195,6 +1200,7 @@ void main(){
         clearTimeout(flot.t);
         flot.t = setTimeout(function () { if (flot.f === f && flottant.classList.contains('on')) { vignetteV.src = boucle(f); vignetteV.play().catch(function () {}); } }, suivi ? 260 : 0);
         flot.tx = e.clientX; flot.ty = e.clientY;
+        if (tactile) { const q = r.getBoundingClientRect(); flot.h2 = q.height / 2; if (!suivi) flot.ty = q.top + q.height / 2; }
         if (!(suivi && deja)) { flot.x = flot.tx; flot.y = flot.ty; }
         flottant.classList.add('on');
         if (tactile) { $$('.rang.vu', liste).forEach(x => x.classList.toggle('vu', false)); r.classList.add('vu'); liste.classList.add('suivi'); }
@@ -1227,7 +1233,7 @@ void main(){
       for (const r of liste.children) { const q = r.getBoundingClientRect(), c = q.top + q.height / 2; if (Math.abs(c - mi) < d) { d = Math.abs(c - mi); best = r; y = c; } }
       if (!best || !best._montrer) return;
       if (best._f !== flot.f || !flottant.classList.contains('on')) best._montrer({ clientX: innerWidth, clientY: y }, true);
-      flot.ty = y;
+      flot.ty = y; flot.h2 = best.getBoundingClientRect().height / 2;
     });
   }, { passive: true });
   function flotter(dt) {
@@ -1237,8 +1243,14 @@ void main(){
     flot.y += (flot.ty - flot.y) * damp(9, dt);
     // the picture leans with the speed of the hand
     flot.r += (clamp((flot.x - ax) / dt * .012, -14, 14) - flot.r) * damp(8, dt);
-    const x = innerWidth < 700 ? innerWidth - fw - 12 : clamp(flot.x + 24, 8, innerWidth - fw - 8);
-    const y = clamp(flot.y - fh / 2, 60, innerHeight - fh - 8);
+    // touch: the preview is docked at the right edge and stays inside the list, never over the header, the filters or the clocks
+    const lb = tactile ? liste.getBoundingClientRect() : null;
+    const x = (innerWidth < 700 || tactile) ? innerWidth - fw - 12 : clamp(flot.x + 24, 8, innerWidth - fw - 8);
+    const yMin = lb ? Math.max(60, lb.top) : 60, yMax = lb ? Math.min(innerHeight, lb.bottom) - fh - 8 : innerHeight - fh - 8;
+    // touch: the preview sits just under the name being read (above it when there is no room), so that name is never covered
+    let y = flot.y - fh / 2;
+    if (lb) { const h2 = (flot.h2 || 22) + 6; y = flot.y + h2; if (y > yMax) y = flot.y - h2 - fh; }
+    y = clamp(y, yMin, Math.max(yMin, yMax));
     flottant.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) skewX(${(-flot.r).toFixed(2)}deg)`;
   }
 

@@ -3470,6 +3470,16 @@ body:not(.temps) .axe { visibility: hidden; }
   }
 }
 @keyframes teteMonte { to { transform: translateY(-600px); } }
+/* 20 Dec: wide but short screens (a phone on its side, a small laptop window): the two menu buttons leave with the page too,
+   otherwise the contact lines slide under them and the words cross */
+@media (min-width: 900px) {
+  body[data-vue="contact"] .menu { transform: translateY(calc(-1 * var(--dy, 0px))); }
+}
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 900px) {
+    body[data-vue="contact"] .menu { transform: none; animation: teteMonte linear both; animation-timeline: --contact; animation-range: 0px 600px; }
+  }
+}
 
 /* ---------- 8 Dec: nothing rides over the header at medium widths.
    The window either stands beside the header (then it keeps clear of the name and the menu), or below it (then it may be wide):
