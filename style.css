@@ -3495,3 +3495,8 @@ body.temps #fenetre {
   .filtres { left: auto; right: calc(20px + env(safe-area-inset-right)); top: 80px; transform: none; }
   #cats { gap: 20px; }
 }
+
+/* ================= 20 Dec 2026: Flavyen's stamp logo (his 19 Dec setting: 'flavyen' One Light over 'dupont' One Thin) ================= */
+/* the opening: the stacked stamp is a 1.97:1 block; it keeps the old name's height on screen (about 45% of it) */
+html[data-logo="tampon"] #intro .verre { width: min(76vw, calc(46vh * 1.9739)); aspect-ratio: 1.9739; }
+@media (max-width: 699px) { html[data-logo="tampon"] #intro .verre { width: calc(100vw - 32px); } }
