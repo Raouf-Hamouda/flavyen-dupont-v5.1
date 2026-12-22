@@ -220,6 +220,7 @@ body:not(.temps) #lu{left:var(--gauche);right:var(--droite);bottom:calc(40px + v
   .chapeau{font-size:min(36px,calc(var(--col)/var(--n)))}
   .texte{max-width:34em}
   .listes{margin-top:34px}
+  .lien{padding:16px 0}
   .signe{position:sticky;bottom:0;justify-self:stretch;margin:0 calc(var(--droite)*-1) 0 calc(var(--gauche)*-1);padding:8px var(--droite) calc(8px + var(--b)) var(--gauche);background:var(--papier)}
   #suiteC{left:0;right:0;transform:none;bottom:calc(42px + var(--b));background:var(--papier);color:var(--gris);text-align:center}
 }
@@ -360,7 +361,7 @@ body.intro-on>:not(#intro){visibility:hidden}
   #flottant{border-right:0}
 }
 @media (max-width:349px){.heures i{display:none}}
-@media (max-width:299px){.heures{display:none}}
+@media (max-width:299px){.heures{display:none}.lien{grid-template-columns:5em minmax(0,1fr) auto}}
 /* phones held sideways: the strip in the middle, the words in the left column */
 @media (max-height:469px){
   :root{--l:28px;--m:16px;--rang:38px}
