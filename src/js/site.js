@@ -1,4 +1,4 @@
-import { $, $$, el, clamp, damp, rien, tactile, repos, econome, cellulaire, E, FILMS, CATS, T, corps, poserLangue, siLangue } from './base.js';
+import { $, $$, el, clamp, damp, pad, rien, tactile, repos, econome, cellulaire, E, FILMS, CATS, T, corps, poserLangue, siLangue } from './base.js';
 import { image } from './medias.js';
 import { P, annonces } from './projecteur.js';
 import * as A from './accueil.js';
@@ -19,7 +19,9 @@ function voir(v) {
   for (const b of $$('.menu .btn')) { const a = b.dataset.vue === v || (b.dataset.vue === 'bande' && v === 'liste'); b.classList.toggle('actif', a); a ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }
   ranger();
   if (v !== 'bande') { A.sansFonte(); A.figer(); }
-  if (v === 'contact') { contact.scrollTop = 0; corps.style.setProperty('--dy', '0px'); }
+  taire();
+  // more below the window: it is said for a moment
+  if (v === 'contact') { contact.scrollTop = 0; corps.style.setProperty('--dy', '0px'); suiteT = setTimeout(() => { if (contact.scrollHeight - contact.clientHeight < 25) return; caler(); suite.classList.add('la'); suiteT = setTimeout(taire, 3200); }, 700); }
   A.H.luF = -1;
 }
 const aller = v => {
@@ -47,7 +49,7 @@ addEventListener('popstate', e => {
 
 // ---------------------------------------------------------------- filters: the kinds of the list and the strip, the tracks of the edit
 const filtres = $('.filtres');
-for (const [c, nom] of [['tout', 'ALL'], ...Object.entries(CATS)]) { const b = filtres.appendChild(el('button', '', nom)); b.dataset.c = c; b.addEventListener('click', () => filtrer(c)); }
+for (const [c, nom] of [['tout', 'ALL'], ...Object.entries(CATS)]) { const b = filtres.appendChild(el('button', '', nom)); b.append(el('span', 'nb', pad(c === 'tout' ? FILMS.length : FILMS.filter(d => d.cat === c).length))); b.dataset.c = c; b.addEventListener('click', () => filtrer(c)); }
 function filtrer(c) {
   if (E.passage || (c === E.filtre && A.H.items.length)) return;
   E.filtre = c;
@@ -94,26 +96,36 @@ for (const b of bouts) {
 peindre();
 
 // ---------------------------------------------------------------- contact: the head leaves with the page, the address opens the mail or is copied
-const contact = $('#contact');
-contact.addEventListener('scroll', () => corps.style.setProperty('--dy', contact.scrollTop + 'px'), { passive: true });
-const copier = $('.copier');
-copier.addEventListener('click', () => {
-  const dire = (fr, en, ko) => { copier.textContent = T(fr, en, ko); setTimeout(() => { copier.textContent = T('Copier', 'Copy', '복사'); }, 1600); }, a = copier.dataset.copie;
-  if (!navigator.clipboard) { location.href = 'mailto:' + a; return; }
+const contact = $('#contact'), suite = $('#suiteC'), suitSeul = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()'));
+let suiteT = 0;
+// on a phone the hint stands on a white band: its edge passes between two lines, never through one
+function caler() {
+  suite.style.paddingTop = '';
+  if (innerWidth > 899) return;
+  const t = suite.getBoundingClientRect().top, l = document.createRange();
+  l.selectNodeContents($('.page', contact));
+  const h = [...l.getClientRects()].filter(q => q.top < t && q.bottom > t && q.height < 60).reduce((m, q) => Math.min(m, q.top), t);
+  suite.style.paddingTop = 4 + t - h + 'px';
+}
+function taire() { clearTimeout(suiteT); suite.classList.remove('la'); }
+contact.addEventListener('scroll', () => { if (!suitSeul) corps.style.setProperty('--dy', contact.scrollTop + 'px'); if (contact.scrollTop > 8) taire(); }, { passive: true });
+$('#courriel').addEventListener('click', function (e) {
+  const mot = $('.f', this), dire = (fr, en, ko) => { mot.textContent = T(fr, en, ko); setTimeout(() => { mot.textContent = T('Copier', 'Copy', '복사'); }, 1600); }, a = this.dataset.copie;
+  if (!navigator.clipboard) return;                       // the link itself opens the mail
+  e.preventDefault();
   navigator.clipboard.writeText(a).then(() => dire('Copié', 'Copied', '복사됨'), () => { location.href = 'mailto:' + a; });
 });
 for (const b of $$('.langues button')) b.addEventListener('click', () => poserLangue(b.dataset.l, true));
 
 // two clocks: where he is from, where he works
-const heure = z => new Intl.DateTimeFormat('fr-FR', { timeZone: z, hour: '2-digit', minute: '2-digit' }), hP = heure('Europe/Paris'), hS = heure('Asia/Seoul');
-let heureVue = '';
+const montres = [['Europe/Paris', () => 'Paris'], ['Asia/Seoul', () => T('Séoul', 'Seoul', '서울')]].map(([timeZone, nom]) => { const s = $('.heures').appendChild(el('span')); return { nom, f: new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit' }), h: s.appendChild(document.createTextNode('')), s: s.appendChild(el('i')) }; });
+let horlogeT = 0;
 function horloge() {
-  const d = new Date(), t = [`Paris ${hP.format(d)}`, `${T('Séoul', 'Seoul', '서울')} ${hS.format(d)}`];
-  if (t.join() === heureVue) return;
-  heureVue = t.join();
-  for (const e of $$('.heures')) e.replaceChildren(el('span', '', t[0]), el('span', '', t[1]));
+  const d = new Date();
+  for (const m of montres) { const t = m.f.format(d), h = `${m.nom()} ${t.slice(0, 5)}`; if (m.h.data !== h) m.h.data = h; m.s.textContent = t.slice(5); }
+  clearTimeout(horlogeT);
+  horlogeT = setTimeout(horloge, 1004 - Date.now() % 1000);      // on the second, never beside it
 }
-setInterval(horloge, 1000);
 siLangue(() => { horloge(); motSon(); });
 
 // ---------------------------------------------------------------- keys

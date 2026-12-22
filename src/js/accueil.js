@@ -4,7 +4,7 @@ import { P, scene, annonces, possible } from './projecteur.js';
 
 // ---------------------------------------------------------------- the films page. On a wide screen: an edit under its window. On a phone: a strip that runs down.
 export const bandeEl = $('#bande'), titres = $('#titres'), lu = $('#lu'), regle = $('#regle'), axe = $('.axe'), fenetre = $('#fenetre');
-const piste = $('#piste'), teteL = $('.tetel'), racine = document.documentElement.style;
+const piste = $('#piste'), teteL = $('.tetel'), luTc = $('#luTc'), racine = document.documentElement.style;
 export const H = { items: [], span: 0, pos: 0, cible: 0, vs: 0, W: 0, S: 0, L: 0, X0: 0, PAS: 1, hp: 66, pied: 0, fh: 0, sous: null, frac: 0, luF: -1, geste: -1e4, navette: 0 };
 const ici = () => E.vue === 'bande' && !E.film;
 let ouvrir = rien, filtrer = rien;
@@ -95,6 +95,8 @@ function bande(dt, now) {
   if (calme && Math.abs(H.vs) < 8) { if (attenteRepos !== proche.f) { attenteRepos = proche.f; clearTimeout(preparerT); preparerT = setTimeout(() => { if (ici() && attenteRepos === proche.f) P.preparer(proche.f, true); }, 900); } }
   else if (attenteRepos >= 0) { attenteRepos = -1; clearTimeout(preparerT); }
   dire(proche);
+  const txt = tc(P.a.projette && P.a.f === voulu ? P.a.p.temps() : enVue ? vif.currentTime : 0);
+  if (txt !== code) luTc.textContent = code = txt;
 }
 let preparerT = 0;
 
@@ -128,7 +130,7 @@ function construireTemps() {
   const jeux = Math.max(1, Math.ceil((innerWidth + MARGE * 2) / (t * ZMIN)));
   for (let j = 0; j < jeux; j++) for (const s of seq) {
     const a = bouton(el('div', 'clip'), nomDe(s.f)), cadre = a.appendChild(el('div', 'cadre')), nom = a.appendChild(el('span', 'etiq'));
-    nom.append(...titreDe(s.f));
+    nom.append(...titreDe(s.f), el('span', '', FILMS[s.f].duree ? tc(FILMS[s.f].duree).slice(3, 8) : ''));
     a.style.width = s.w * z - 3 + 'px';
     a.style.top = `calc(${s.y}*var(--hp))`;
     if (j) { a.tabIndex = -1; a.setAttribute('aria-hidden', 'true'); }
@@ -187,7 +189,7 @@ function hauteurs(h) {
 export const hausser = d => { hauteurs(H.hp + d); };
 // the place of a picture of shape r above the playhead: it stands on the line, never crosses the words of the head
 export function placeDe(r) {
-  const W = innerWidth, g = Math.max(Math.min(H.fh, (W - 500) / r), Math.min(H.fh - 28, (W - 40) / r), 90), w = g * r;
+  const W = innerWidth, g = Math.max(Math.min(H.fh, (W - 500) / r), Math.min(H.fh - 44, (W - 40) / r), 90), w = g * r;
   return { x: (W - w) / 2, y: H.pied - 44 - g, w, h: g };
 }
 function viserFenetre(r) { const t = placeDe(r); for (const [k, v] of [['left', t.x], ['top', t.y], ['width', t.w], ['height', t.h]]) fenetre.style[k] = v.toFixed(1) + 'px'; return t; }
@@ -439,7 +441,7 @@ function dessinerRegle() {
 }
 
 // ---------------------------------------------------------------- the hand: wheel, drag, pinch
-const pousser = d => { H.cible += d; H.geste = performance.now(); };
+const pousser = d => { H.cible += d; H.geste = performance.now(); corps.classList.add('defile'); };
 export const avancer = sens => E.vertical ? pousser(sens * H.PAS) : sauter(sens);
 addEventListener('wheel', e => {
   if (!ici() || E.intro || (E.vertical && (e.ctrlKey || e.metaKey))) return;
